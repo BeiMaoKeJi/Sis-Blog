@@ -2,3 +2,4 @@ config.json
 admin-password.txt
 node_modules/
 *.log
+*.zip

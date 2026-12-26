@@ -11,14 +11,19 @@
 - **零依赖**：`server.mjs` 只用 Node 内置模块（http / fs / crypto / zlib），不需要 `npm install`
 - **单文件服务端**：静态资源、后台 API、音乐代理、robots、sitemap 全在一个文件里
 - **可视化后台**：头像、名字、签名、简介、项目卡片、社交链接、背景图、毛玻璃模糊度、备案信息，都在后台点几下改完
+- **项目卡片只展示文字**：标题 + 一句话描述（+ 可选外链），不再从描述里解析「小时」做统计，也没有时长徽章
 - **随机化入口**：后台页面名与后台 API 前缀可通过环境变量改掉，旧的可猜测路径统一返回 404，降低被扫描器摸到的概率
 - **会话鉴权**：登录后发放 HttpOnly + SameSite=Lax 的会话 Cookie，默认 8 小时，活跃自动续期；连续登录失败会被临时锁定并返回 429
 - **会话存储**：令牌保存在进程内存里（最多 20 个），所以**重启服务 = 全部登出**，重新登录即可；多实例部署时各实例的会话互不共享
 - **密码不落默认值**：优先读环境变量，其次读 `config.json`；两者都没有时现场生成 16 位随机密码并落盘（权限 600），绝不回退到固定默认密码
 - **图片上传**：后台直接传头像与背景图，服务端负责落盘与改名
-- **音乐挂件**：前台可按需开启，服务端做直链与歌词解析并缓存，避免前端跨域
+- **音乐挂件**：前台按需开启（`data.json` 里 `profile.music: true`），服务端做直链与歌词解析并缓存，避免前端跨域
+- **音乐的外部依赖（需知悉）**：直链与歌词来自第三方公共接口 `music-api.gdstudio.xyz`、`api.injahow.cn`、`music.163.com`，本站只做查询与转发，不存储音频。这些接口属于他人服务，可能随时限流或下线，届时挂件会拿不到歌；不想要这个依赖就不要开音乐
+- **缓存有上限**：直链缓存与歌词缓存均以 200 条为上限、淘汰最旧条目，公开接口被刷不同 id 也不会让内存无限增长
 - **中文排版细节**：响应式布局、移动端安全区适配、`prefers-reduced-motion` 兼容、跳过导航的无障碍链接
 - **SEO 现成**：自动 `robots.txt`、`sitemap.xml`、`security.txt`，页面带 description 与 theme-color
+- **域名可固定**：反代场景用 `BLOG_SITE_URL` 固定站点地址，`robots.txt` / `sitemap.xml` 不再跟着请求 `Host` 头变
+- **安全联系人不写死**：`security.txt` 只在配置了 `BLOG_SECURITY_CONTACT`（或 `config.json` 的 `securityContact`）时才输出 `Contact:` 行，没配就不下发，避免对外宣告一个收不到信的占位邮箱
 
 ## 目录结构
 
@@ -80,6 +85,8 @@ BLOG_ADMIN_PASSWORD='你的密码' PORT=8080 node server.mjs
 | `BLOG_PAGE_404` | `404.html` | 404 页文件名 |
 | `BLOG_ADMIN_API` | `/api/tzq0t` | 后台 API 前缀，建议改成自己的随机串 |
 | `BLOG_SECURE_COOKIE` | 未设置 | 设为 `1` 时后台 Cookie 加 `Secure`，仅 HTTPS 下需要 |
+| `BLOG_SITE_URL` | 未设置 | 固定站点地址（如 `https://example.com`），用于 `robots.txt` / `sitemap.xml`；不设则取请求 `Host` |
+| `BLOG_SECURITY_CONTACT` | 未设置 | 安全联系邮箱，写入 `security.txt` 的 `Contact:`；不设则该行不输出 |
 
 > 走 HTTPS（含反代）时再开 `BLOG_SECURE_COOKIE=1`；纯 IP + HTTP 访问时不要开，否则登录状态写不进去。
 
@@ -160,7 +167,8 @@ location / {
 - 后台密码只存在服务端，前端只拿到会话 Cookie
 - Cookie 为 `HttpOnly` + `SameSite=Lax`，脚本读不到
 - 所有响应带 `X-Frame-Options: DENY` 与 CSP，禁止被外部页面嵌套
-- 内容保存接口对字段做了类型与长度收敛，外链只接受 `http(s)`
+- 内容保存接口对字段做了类型与长度收敛：`projects[].link`、`socials[].url`、`icpUrl` 在服务端只接受 `http(s)://`，不合规一律存空（`icpUrl` 回落到工信部地址）；`avatar`、`bgMobile`、`bgDesktop` 只接受 `http(s)://` 或站内上传路径 `/assets/<文件名>`
+- 也就是说，绕过前端直接调保存接口，也塞不进 `javascript:` 之类的伪协议
 - 后台入口与 API 前缀可改名；旧的可猜测路径统一 404
 - `config.json` 与 `admin-password.txt` 已列入 `.gitignore`，请勿提交、勿打包分发给他人
 

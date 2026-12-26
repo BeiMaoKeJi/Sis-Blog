@@ -12,8 +12,15 @@ const HOST = process.env.HOST || '0.0.0.0';
 const ROOT = __dirname;
 
 // 静态资源类型：原有实现只认图片，新增 css / js，方便外链主题文件
-const MUSIC_CACHE = new Map();
-const LYRIC_CACHE = new Map();   // 歌词缓存：id -> {lrc, exp}   // 音乐直链解析缓存：id -> {url, br, exp}
+const MUSIC_CACHE = new Map();   // 音乐直链缓存：id -> {url, br, exp}
+const LYRIC_CACHE = new Map();   // 歌词缓存：id -> {lrc, exp}
+const CACHE_CAP = 200;           // 单缓存最多保留条数：公开接口可被刷不同 id，必须有上限
+// 写入缓存并淘汰最旧条目，避免内存随请求量无限增长
+function cacheSet(map, k, v, cap = CACHE_CAP) {
+  if (map.has(k)) map.delete(k);
+  map.set(k, v);
+  while (map.size > cap) map.delete(map.keys().next().value);
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -113,7 +120,12 @@ function saveData(d) {
   fs.writeFileSync(tmp, JSON.stringify(d, null, 2));
   fs.renameSync(tmp, DATA_FILE);
 }
+// 反代场景请固定 BLOG_SITE_URL（或 config.json 的 siteUrl），不信任请求 Host
+const FIXED_SITE_URL = String(process.env.BLOG_SITE_URL || CONFIG.siteUrl || '').replace(/\/+$/, '');
+// 安全联系邮箱：未配置时不输出 Contact 行，绝不下发占位地址
+const SECURITY_CONTACT = String(process.env.BLOG_SECURITY_CONTACT || CONFIG.securityContact || '').trim();
 function siteBase(req) {
+  if (FIXED_SITE_URL) return FIXED_SITE_URL;
   const host = req.headers.host || ('127.0.0.1:' + PORT);
   const proto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim() || 'http';
   return proto + '://' + host;
@@ -129,6 +141,17 @@ function sniffImage(buf) {
   return null;
 }
 const MAX_BODY = 12 * 1024 * 1024; // 8MB 图片 base64 上限约 11MB
+// 外链只接受 http(s)，站内素材允许 /assets/<文件名> 这一种相对路径
+function httpUrl(v, max = 300) {
+  const s2 = String(v || '').trim().slice(0, max);
+  return /^https?:\/\//i.test(s2) ? s2 : '';
+}
+function assetUrl(v, max = 500) {
+  const s2 = String(v || '').trim().slice(0, max);
+  if (!s2) return '';
+  if (/^\/assets\/[A-Za-z0-9._-]+$/.test(s2)) return s2;
+  return /^https?:\/\//i.test(s2) ? s2 : '';
+}
 function readBody(req, maxBody = MAX_BODY) {
   return new Promise(resolve => {
     let b = '';
@@ -330,7 +353,7 @@ function adminAuthorized(req) {
   return { ok: true };
 }
 
-// ============ 内部发信台 / 留档后台 ============
+// ============ HTTP 服务入口 ============
 const server = http.createServer(async (req, res) => {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -394,7 +417,7 @@ const server = http.createServer(async (req, res) => {
         const url = j && typeof j.url === 'string' ? j.url : '';
         if (/^https?:\/\//i.test(url)) {
           const rec = { url, br: Number(j.br) || 0, exp: Date.now() + 8 * 60 * 1000, via: 'cdnsrc' };
-          MUSIC_CACHE.set(id, rec);
+          cacheSet(MUSIC_CACHE, id, rec);
           return json(res, 200, { ok: true, url: rec.url, br: rec.br, via: 'api' });
         }
       } catch (e) {}
@@ -402,7 +425,7 @@ const server = http.createServer(async (req, res) => {
     }
     // 上游限流时退到公开流式接口（浏览器直接播，仍然不经过本站磁盘）
     const alt = 'https://api.injahow.cn/meting/?type=url&id=' + encodeURIComponent(id);
-    MUSIC_CACHE.set(id, { url: alt, br: 0, exp: Date.now() + 3 * 60 * 1000, via: 'alt' });
+    cacheSet(MUSIC_CACHE, id, { url: alt, br: 0, exp: Date.now() + 3 * 60 * 1000, via: 'alt' });
     return json(res, 200, { ok: true, url: alt, br: 0, via: 'alt' });
   }
 
@@ -432,7 +455,7 @@ const server = http.createServer(async (req, res) => {
       } catch (e) {}
     }
     if (!lrc) return json(res, 404, { ok: false, msg: 'no lyric' });
-    LYRIC_CACHE.set(id, { lrc, exp: Date.now() + 12 * 60 * 60 * 1000 });
+    cacheSet(LYRIC_CACHE, id, { lrc, exp: Date.now() + 12 * 60 * 60 * 1000 });
     return json(res, 200, { ok: true, lrc });
   }
 
@@ -450,7 +473,7 @@ const server = http.createServer(async (req, res) => {
     const data = loadData();
     const p = body.profile || {};
     data.profile = {
-      avatar: String(p.avatar || '').slice(0, 500),
+      avatar: assetUrl(p.avatar),
       name: String(p.name || '').trim().slice(0, 30),
       tagline: String(p.tagline || '').trim().slice(0, 120),
       intro: String(p.intro || '').slice(0, 2000),
@@ -460,17 +483,17 @@ const server = http.createServer(async (req, res) => {
       projects: Array.isArray(p.projects) ? p.projects.slice(0, 50).map(x => ({
         title: String(x.title || '').trim().slice(0, 60),
         desc: String(x.desc || '').trim().slice(0, 300),
-        link: String(x.link || '').trim().slice(0, 300)
+        link: httpUrl(x.link)
       })) : [],
       socials: Array.isArray(p.socials) ? p.socials.slice(0, 20).map(x => ({
         label: String(x.label || '').trim().slice(0, 30),
-        url: String(x.url || '').trim().slice(0, 300)
+        url: httpUrl(x.url)
       })) : [],
-      bgMobile: String(p.bgMobile || '').slice(0, 500),
-      bgDesktop: String(p.bgDesktop || '').slice(0, 500),
+      bgMobile: assetUrl(p.bgMobile),
+      bgDesktop: assetUrl(p.bgDesktop),
       bgBlur: Math.min(40, Math.max(0, Number(p.bgBlur) || 0)),
       icp: String(p.icp || '').trim().slice(0, 60),
-      icpUrl: /^https?:\/\//.test(String(p.icpUrl || '')) ? String(p.icpUrl).trim().slice(0, 300) : 'https://beian.miit.gov.cn/'
+      icpUrl: httpUrl(p.icpUrl) || 'https://beian.miit.gov.cn/'
     };
     saveData(data);
     return json(res, 200, { ok: true });
@@ -551,7 +574,8 @@ const server = http.createServer(async (req, res) => {
   }
   if (u.pathname === '/.well-known/security.txt') {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Contact: mailto:admin@example.com\nExpires: 2030-12-31T00:00:00.000Z\nPreferred-Languages: zh, en\n');
+    res.end((SECURITY_CONTACT ? 'Contact: mailto:' + SECURITY_CONTACT + '\n' : '')
+      + 'Expires: 2030-12-31T00:00:00.000Z\nPreferred-Languages: zh, en\n');
     return;
   }
 

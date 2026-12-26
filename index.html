@@ -46,12 +46,11 @@
     
     
 
-    <section class="card reveal games-card" id="gamesBlock" aria-labelledby="gamesTitle">
+    <section class="card reveal projects-card" id="projectsBlock" aria-labelledby="projectsTitle">
       <div class="sec-head">
-        <h2 class="sec-title" id="gamesTitle">玩的游戏</h2>
-        <span class="sec-note" id="gamesNote">时长按个人记录</span>
+        <h2 class="sec-title" id="projectsTitle">我的项目</h2>
       </div>
-      <div class="games" id="gameList">
+      <div class="projects" id="projectList">
         <div class="empty">加载中…</div>
       </div>
     </section>
@@ -159,48 +158,28 @@
     bg.style.filter = blur > 0 ? 'blur(' + blur + 'px)' : 'none';
   }
 
-  /* 游戏：识别「200+小时」这类描述，右对齐显示时长 */
-  function parseHours(desc) {
-    var m = String(desc || '').match(/(\d[\d,.]*)\s*(?:\+|多)?\s*(?:小时|h|hr)/i);
-    return m ? Number(m[1].replace(/,/g, '')) || 0 : 0;
-  }
-  function isPureHours(desc) {
-    return /^\s*\d[\d,.]*\s*\+?\s*(?:小时|h|hr)\s*$/i.test(String(desc || ''));
-  }
-  function renderGames(list) {
-    var box = $('gameList');
-    var block = $('gamesBlock');
+  /* 项目卡片：只渲染标题与描述；不再从描述里解析「小时」等数字 */
+  function renderProjects(list) {
+    var box = $('projectList');
+    var block = $('projectsBlock');
     if (!list || !list.length) {
       if (block) block.hidden = true;
       box.innerHTML = '';
       return;
     }
     if (block) block.hidden = false;
-    var total = 0;
-    var anyPlus = false;
     box.innerHTML = list.map(function (g, i) {
-      var h = parseHours(g.desc);
-      if (h) { total += h; anyPlus = anyPlus || /\+/.test(g.desc || ''); }
-      var pure = isPureHours(g.desc);
       var link = cleanUrl(g.link);
       var tag = link ? 'a' : 'div';
       var attr = link ? ' href="' + esc(link) + '" target="_blank" rel="noopener"' : '';
-      var right = pure ? '<span class="g-hours">' + esc(g.desc) + '</span>'
-        : (h ? '<span class="g-hours">' + h.toLocaleString('en-US') + 'h</span>' : '');
-      return '<' + tag + ' class="game"' + attr + '>'
-        + '<span class="g-idx">' + ('0' + (i + 1)).slice(-2) + '</span>'
-        + '<div class="g-main">'
-        + '<div class="g-title">' + esc(g.title || '未命名') + (link ? '<span class="g-arrow" aria-hidden="true">↗</span>' : '') + '</div>'
-        + (!pure && g.desc ? '<div class="g-desc">' + esc(g.desc) + '</div>' : '')
+      return '<' + tag + ' class="proj"' + attr + '>'
+        + '<span class="p-idx">' + ('0' + (i + 1)).slice(-2) + '</span>'
+        + '<div class="p-main">'
+        + '<div class="p-title">' + esc(g.title || '未命名') + (link ? '<span class="p-arrow" aria-hidden="true">↗</span>' : '') + '</div>'
+        + (g.desc ? '<div class="p-desc">' + esc(g.desc) + '</div>' : '')
         + '</div>'
-        + right
         + '</' + tag + '>';
     }).join('');
-    if (total) {
-      $('gamesNote').textContent = list.length + ' 款 · 共 ' + total.toLocaleString('en-US') + ' 小时' + (anyPlus ? '+' : '');
-    } else {
-      $('gamesNote').textContent = list.length + ' 款';
-    }
   }
 
   function renderSocials(list) {
@@ -209,11 +188,12 @@
     block.hidden = false;
     $('socialList').innerHTML = list.map(function (s) {
       var url = cleanUrl(s.url);
-      var inner = esc(s.label || '链接')
-        + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
+      var arrow = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
+      var label = esc(s.label || '链接');
+      // 没有合法外链时只显示文字标签，不给可点箭头，避免"看着能点其实点不动"
       return url
-        ? '<a class="soc" href="' + esc(url) + '" target="_blank" rel="noopener nofollow">' + inner + '</a>'
-        : '<span class="soc">' + inner + '</span>';
+        ? '<a class="soc" href="' + esc(url) + '" target="_blank" rel="noopener nofollow">' + label + arrow + '</a>'
+        : '<span class="soc">' + label + '</span>';
     }).join('');
   }
 
@@ -283,10 +263,10 @@
     if (at) at.innerHTML = intro ? linkify(intro) : '这个人很懒，还没有写介绍。';
     var atTitle = $('aboutTitle');
     if (p.titleIntro && atTitle) atTitle.textContent = p.titleIntro;
-    if (p.titleProjects) $('gamesTitle').textContent = p.titleProjects;
+    if (p.titleProjects) $('projectsTitle').textContent = p.titleProjects;
     if (p.titleSocials) { $('socialsLabel').textContent = p.titleSocials; }
 
-    renderGames(p.projects || []);
+    renderProjects(p.projects || []);
     renderSocials(p.socials || []);
     applyBg();
 
@@ -300,11 +280,11 @@
   function fail() {
     var at = $('aboutText');
     if (at) at.textContent = '内容暂时加载失败，检查一下网络再试。';
-    $('gameList').innerHTML = '<div class="empty">暂时读取不到内容<button class="retry" type="button" id="retryBtn">重新加载</button></div>';
+    $('projectList').innerHTML = '<div class="empty">暂时读取不到内容<button class="retry" type="button" id="retryBtn">重新加载</button></div>';
     var retry = $('retryBtn');
     if (retry) retry.addEventListener('click', function () {
       if ($('aboutText')) $('aboutText').textContent = '正在读取…';
-      $('gameList').innerHTML = '<div class="empty">加载中…</div>';
+      $('projectList').innerHTML = '<div class="empty">加载中…</div>';
       load();
     });
   }

@@ -4,7 +4,7 @@ Effective date: 2026-12-24
 SPDX-License-Identifier: LicenseRef-SIS-NO-CLAUDE-1.0
 Short identifier: SNC-1.0
 
-Copyright (c) [YEAR] [COPYRIGHT HOLDER]
+Copyright (c) 2026 SIS 工作室
 All rights reserved except as expressly granted in this document.
 
 
@@ -1138,6 +1138,10 @@ Leave the remainder of the head block intact, including the version line, the
 effective date, the SPDX identifier, and the short identifier. If several
 holders contribute, add one line per holder beneath the first.
 
+This document already carries the completed line:
+
+    Copyright (c) 2026 SIS 工作室
+
 A.3 Per-file headers. In source files, a short header is sufficient:
 
     SPDX-License-Identifier: LicenseRef-SIS-NO-CLAUDE-1.0
@@ -1681,8 +1685,8 @@ TDM 例外或任何法域的等效例外复制作品或提取数据。保留无�
 
 A.1 将全文置于仓库或分发包根目录的 LICENSE 文件，另以 LICENSE.txt 名称置一份
 纯文本副本；不得节略，不得删去第 4、5 条，不得以摘要替换序言。
-A.2 将文首占位行「Copyright (c) [YEAR] [COPYRIGHT HOLDER]」替换为首次发布年份与
-著作权人名称；保留版本行、生效日、SPDX 标识与简称。
+A.2 文首版权行已填写为「Copyright (c) 2026 SIS 工作室」；保留版本行、生效日、
+SPDX 标识与简称。再发布他人版本时，按同一位置替换年份与著作权人名称。
 A.3 源文件加短头：SPDX 标识、版权行、许可指引一句话。
 A.4 于 snippets 目录发布 robots.txt 片段，逐一 Disallow ClaudeBot、Claude-Web、
 Claude-User、Claude-SearchBot、anthropic-ai，并注明仅在托管平台支持 robots.txt

@@ -115,10 +115,18 @@ WantedBy=multi-user.target
 ```
 
 ```bash
+# 关键：服务以 nobody 运行，必须先把这个目录交给它，否则保存内容、
+# 上传图片、首次写入 config.json 都会 EACCES，后台点保存只会静静失败
+sudo mkdir -p /srv/sis-blog
+sudo chown -R nobody:nogroup /srv/sis-blog
+
 sudo systemctl daemon-reload
 sudo systemctl enable --now sis-blog
 sudo systemctl status sis-blog
 ```
+
+> 不想折腾权限就把 `User=nobody` 整行删掉，服务会以 root 运行；
+> 个人小站两种都行，但不要保留 `User=nobody` 又不改目录属主。
 
 需要域名与 HTTPS 时，前面挂一层 Nginx 反代，并把 `X-Forwarded-Proto` 透传过来：
 

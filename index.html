@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eaf0f6">
+<meta name="description" content="个人小站 —— 关于我，和一些在玩的游戏。">
+<title>个人小站</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230ea5b7'/%3E%3Cpath d='M20 44V22l8 10 4-6 4 6 8-10v22' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="/assets/bg-desktop.webp" media="(min-width: 768px) and (hover: hover) and (pointer: fine)">
+<link rel="preload" as="image" href="/assets/bg-mobile.webp" media="(max-width: 767px), (pointer: coarse)">
+<link rel="stylesheet" href="/assets/theme.css?v=55">
+<script>document.documentElement.classList.add('js');</script>
+</head>
+<body class="site">
+<a class="skip-link" href="#main">跳到正文</a>
+
+<img class="bg-img" id="bg" alt="" aria-hidden="true" decoding="async" fetchpriority="high">
+<div class="bg-veil" aria-hidden="true"></div>
+
+<header class="topbar" id="topbar">
+  <a class="brand" href="/" aria-label="回到首页">
+    <span class="brand-avatar ph" id="brandAvatar" aria-hidden="true">?</span>
+    <span class="brand-text">
+      <span class="brand-name" id="brandName">个人小站</span>
+      <span class="brand-sub">Personal blog</span>
+    </span>
+  </a>
+  <div class="tb-right">
+    <div class="tb-uptime" id="tbUptime" aria-label="本站已运行"><span class="up-label">已运行 </span><span id="uptimeValue">—</span></div>
+    <div class="tb-clock"><span class="date" id="tbDate">—</span> <span id="tbTime">--:--</span></div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap">
+    <div class="layout">
+<section class="card reveal hero-card">
+      <div class="hero-main">
+        <p class="hero-kicker">Personal Blog</p>
+        <h1 class="hero-title" id="heroTitle">我的博客</h1>
+        <p class="hero-sub" id="aboutText"></p>
+      </div>
+    </section>
+
+    
+    
+
+    <section class="card reveal games-card" id="gamesBlock" aria-labelledby="gamesTitle">
+      <div class="sec-head">
+        <h2 class="sec-title" id="gamesTitle">玩的游戏</h2>
+        <span class="sec-note" id="gamesNote">时长按个人记录</span>
+      </div>
+      <div class="games" id="gameList">
+        <div class="empty">加载中…</div>
+      </div>
+    </section>
+
+    <section class="card reveal socials-card" id="socialsBlock" aria-labelledby="socialsLabel" hidden>
+      <div class="sec-head">
+        <h2 class="sec-title" id="socialsLabel">在其他地方</h2>
+        <span class="sec-note">Social</span>
+      </div>
+      <div class="socials" id="socialList"></div>
+    </section>
+
+    <section class="card reveal music-card" id="musicCard" aria-labelledby="musicTitle" hidden>
+      <div class="sec-head">
+        <h2 class="sec-title" id="musicTitle">现在在听</h2>
+        <span class="sec-note">Now Playing</span>
+      </div>
+      <div class="music-slot" id="musicSlot"></div>
+      <p class="music-hint">随机一首，切歌就换一首</p>
+    </section>
+    </div>
+
+    <footer class="footer">
+      <p class="foot-quote" id="footQuote">把喜欢的事做成能跑起来的东西。</p>
+      <a class="footer-icp" id="icpLink" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" hidden></a>
+      <div class="footer-links">
+        <span>© <span id="year">2026</span> <span id="footName">个人小站</span></span>
+        <span class="footer-dot">·</span>
+        <a href="#main">回到顶部</a>
+      </div>
+    </footer>
+  </div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var cfg = null;
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  var cleanUrl = function (u) {
+    var m = String(u || '').match(/https?:\/\/[^\s<"']+/i);
+    return m ? m[0] : '';
+  };
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var mobileQ = window.matchMedia('(max-width: 767px), (pointer: coarse)');
+
+  /* 文本里的网址和 @Telegram 可点击 */
+  function linkify(text) {
+    var out = esc(text);
+    var re = /https?:\/\/[^\s<"]+/g;
+    var parts = [];
+    var last = 0;
+    var m;
+    while ((m = re.exec(out))) {
+      parts.push(at(out.slice(last, m.index)));
+      parts.push('<a href="' + m[0] + '" target="_blank" rel="noopener nofollow">' + m[0] + '</a>');
+      last = m.index + m[0].length;
+    }
+    parts.push(at(out.slice(last)));
+    return parts.join('');
+  }
+  function at(s) {
+    return s.replace(/(^|[^\w@/])@([A-Za-z][A-Za-z0-9_]{3,31})/g, function (all, pre, name) {
+      return pre + '<a href="https://t.me/' + name + '" target="_blank" rel="noopener">@' + name + '</a>';
+    });
+  }
+
+  /* 头像：加载成功才替换，否则保留首字母 */
+  function loadAvatar(el, url, name) {
+    var fallback = (String(name || '').trim().slice(0, 1) || '?').toUpperCase();
+    el.textContent = fallback;
+    el.classList.add('ph');
+    var m = String(url || '').match(/^(https?:\/\/[^\s]+|\/assets\/[^\s]+)$/);
+    if (!m) return;
+    var probe = new Image();
+    probe.onload = function () {
+      el.classList.remove('ph');
+      el.textContent = '';
+      el.style.backgroundImage = 'url("' + m[0].replace(/"/g, '%22') + '")';
+    };
+    probe.src = m[0];
+  }
+
+  /* 背景图：手机 / 电脑分开，按后台设置模糊 */
+  function applyBg() {
+    if (!cfg) return;
+    var p = cfg.profile || {};
+    var url = mobileQ.matches ? (p.bgMobile || p.bgDesktop) : (p.bgDesktop || p.bgMobile);
+    var bg = $('bg');
+    if (!url) { bg.hidden = true; return; }
+    bg.hidden = false;
+    bg.onerror = function () { bg.hidden = true; };
+    if (bg.getAttribute('src') !== url) {
+      bg.classList.remove('is-ready');
+      bg.onload = function () { bg.classList.add('is-ready'); };
+      bg.src = url;
+    }
+    if (bg.complete && bg.naturalWidth) bg.classList.add('is-ready');
+    var blur = Math.max(0, Math.min(40, Number(p.bgBlur) || 0));
+    bg.style.filter = blur > 0 ? 'blur(' + blur + 'px)' : 'none';
+  }
+
+  /* 游戏：识别「200+小时」这类描述，右对齐显示时长 */
+  function parseHours(desc) {
+    var m = String(desc || '').match(/(\d[\d,.]*)\s*(?:\+|多)?\s*(?:小时|h|hr)/i);
+    return m ? Number(m[1].replace(/,/g, '')) || 0 : 0;
+  }
+  function isPureHours(desc) {
+    return /^\s*\d[\d,.]*\s*\+?\s*(?:小时|h|hr)\s*$/i.test(String(desc || ''));
+  }
+  function renderGames(list) {
+    var box = $('gameList');
+    var block = $('gamesBlock');
+    if (!list || !list.length) {
+      if (block) block.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    if (block) block.hidden = false;
+    var total = 0;
+    var anyPlus = false;
+    box.innerHTML = list.map(function (g, i) {
+      var h = parseHours(g.desc);
+      if (h) { total += h; anyPlus = anyPlus || /\+/.test(g.desc || ''); }
+      var pure = isPureHours(g.desc);
+      var link = cleanUrl(g.link);
+      var tag = link ? 'a' : 'div';
+      var attr = link ? ' href="' + esc(link) + '" target="_blank" rel="noopener"' : '';
+      var right = pure ? '<span class="g-hours">' + esc(g.desc) + '</span>'
+        : (h ? '<span class="g-hours">' + h.toLocaleString('en-US') + 'h</span>' : '');
+      return '<' + tag + ' class="game"' + attr + '>'
+        + '<span class="g-idx">' + ('0' + (i + 1)).slice(-2) + '</span>'
+        + '<div class="g-main">'
+        + '<div class="g-title">' + esc(g.title || '未命名') + (link ? '<span class="g-arrow" aria-hidden="true">↗</span>' : '') + '</div>'
+        + (!pure && g.desc ? '<div class="g-desc">' + esc(g.desc) + '</div>' : '')
+        + '</div>'
+        + right
+        + '</' + tag + '>';
+    }).join('');
+    if (total) {
+      $('gamesNote').textContent = list.length + ' 款 · 共 ' + total.toLocaleString('en-US') + ' 小时' + (anyPlus ? '+' : '');
+    } else {
+      $('gamesNote').textContent = list.length + ' 款';
+    }
+  }
+
+  function renderSocials(list) {
+    var block = $('socialsBlock');
+    if (!list || !list.length) { block.hidden = true; return; }
+    block.hidden = false;
+    $('socialList').innerHTML = list.map(function (s) {
+      var url = cleanUrl(s.url);
+      var inner = esc(s.label || '链接')
+        + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
+      return url
+        ? '<a class="soc" href="' + esc(url) + '" target="_blank" rel="noopener nofollow">' + inner + '</a>'
+        : '<span class="soc">' + inner + '</span>';
+    }).join('');
+  }
+
+  function fmtDate(d) {
+    return (d.getMonth() + 1) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+  function fmtTime(d) {
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+  function uptime(start) {
+    var diff = Date.now() - new Date(start).getTime();
+    if (!isFinite(diff) || diff < 0) diff = 0;
+    var d = Math.floor(diff / 86400000);
+    var h = Math.floor(diff / 3600000) % 24;
+    var m = Math.floor(diff / 60000) % 60;
+    var s = Math.floor(diff / 1000) % 60;
+    return d + '天' + h + '时' + m + '分' + s + '秒';
+  }
+  var lastMinute = -1;
+  function tick() {
+    var now = new Date();
+    if (now.getMinutes() !== lastMinute) {
+      lastMinute = now.getMinutes();
+      $('tbDate').textContent = fmtDate(now);
+      $('tbTime').textContent = fmtTime(now);
+    }
+    if (cfg && cfg.startedAt) {
+      var up = uptime(cfg.startedAt);
+      $('uptimeValue').textContent = up;
+      $('tbUptime').setAttribute('aria-label', '本站已运行' + up);
+    }
+  }
+  function startTimers() {
+    tick();
+    setInterval(function () {
+      if (!document.hidden) tick();
+    }, 1000);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) tick();
+    });
+  }
+
+  function render(profile) {
+    var p = profile || {};
+    var name = (p.name || '').trim() || '个人小站';
+    document.title = name + ' · 个人小站';
+    $('brandName').textContent = name;
+    var h1 = $('heroTitle');
+    if (h1) h1.textContent = name;
+    var mc = $('musicCard');
+    var musicOn = p.music === true;
+    if (mc) mc.hidden = !musicOn;
+    if (musicOn && !window.__nxMusicLoaded) {
+      window.__nxMusicLoaded = true;
+      var sc = document.createElement('script');
+      sc.src = '/assets/music.js?v=36';
+      sc.defer = true;
+      sc.setAttribute('data-nxm-auto', '1');
+      document.body.appendChild(sc);
+    }
+    $('footName').textContent = name;
+    $('year').textContent = new Date().getFullYear();
+    loadAvatar($('brandAvatar'), p.avatar, name);
+
+    var intro = String(p.intro || '').trim();
+    var at = $('aboutText');
+    if (at) at.innerHTML = intro ? linkify(intro) : '这个人很懒，还没有写介绍。';
+    var atTitle = $('aboutTitle');
+    if (p.titleIntro && atTitle) atTitle.textContent = p.titleIntro;
+    if (p.titleProjects) $('gamesTitle').textContent = p.titleProjects;
+    if (p.titleSocials) { $('socialsLabel').textContent = p.titleSocials; }
+
+    renderGames(p.projects || []);
+    renderSocials(p.socials || []);
+    applyBg();
+
+    if ((p.icp || '').trim()) {
+      $('icpLink').textContent = p.icp.trim();
+      $('icpLink').href = /^https?:\/\//.test(p.icpUrl || '') ? p.icpUrl : 'https://beian.miit.gov.cn/';
+      $('icpLink').hidden = false;
+    }
+  }
+
+  function fail() {
+    var at = $('aboutText');
+    if (at) at.textContent = '内容暂时加载失败，检查一下网络再试。';
+    $('gameList').innerHTML = '<div class="empty">暂时读取不到内容<button class="retry" type="button" id="retryBtn">重新加载</button></div>';
+    var retry = $('retryBtn');
+    if (retry) retry.addEventListener('click', function () {
+      if ($('aboutText')) $('aboutText').textContent = '正在读取…';
+      $('gameList').innerHTML = '<div class="empty">加载中…</div>';
+      load();
+    });
+  }
+
+  function setupReveal() {
+    var items = [].slice.call(document.querySelectorAll('.reveal'));
+    items.forEach(function (el, i) { el.style.setProperty('--d', (i * 80) + 'ms'); });
+    if (!('IntersectionObserver' in window) || reduceMotion) {
+      items.forEach(function (el) { el.classList.add('is-in'); });
+      return;
+    }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target); }
+      });
+    }, { rootMargin: '0px 0px -6% 0px', threshold: 0.08 });
+    items.forEach(function (el) { io.observe(el); });
+  }
+
+  function setupTopbar() {
+    var bar = $('topbar');
+    var onScroll = function () {
+      bar.classList.toggle('is-scrolled', window.scrollY > 10);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  }
+
+  async function load() {
+    try {
+      var res = await fetch('/api/config', { headers: { Accept: 'application/json' } });
+      var data = await res.json();
+      if (!res.ok || !data.ok) throw new Error('bad');
+      cfg = data.data;
+      render(cfg.profile || {});
+      lastMinute = -1;
+      tick();
+    } catch (e) {
+      fail();
+    }
+  }
+
+  function boot() {
+    setupReveal();
+    setupTopbar();
+    startTimers();
+    load();
+  }
+
+  var rz;
+  window.addEventListener('resize', function () {
+    clearTimeout(rz);
+    rz = setTimeout(applyBg, 200);
+  });
+  mobileQ.addEventListener && mobileQ.addEventListener('change', applyBg);
+  boot();
+})();
+</script>
+<script src="/assets/overscroll.js?v=1"></script>
+
+<script src="/assets/extras.js?v=10" defer></script></body>
+</html>

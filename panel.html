@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f3f6fa">
+<meta name="robots" content="noindex, nofollow">
+<title>内容管理 · 后台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230ea5b7'/%3E%3Cpath d='M20 44V22l8 10 4-6 4 6 8-10v22' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/theme.css?v=53">
+<style>
+  body {
+    background: #f3f6fa;
+    background-image: linear-gradient(180deg, #f6f9fc 0%, #f1f5fa 100%);
+    min-height: 100vh;
+  }
+  .admin-bar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(255, 255, 255, 0.86);
+    border-bottom: 1px solid #e6ecf3;
+    backdrop-filter: saturate(140%) blur(12px);
+    -webkit-backdrop-filter: saturate(140%) blur(12px);
+  }
+  .admin-bar-inner {
+    width: min(880px, calc(100% - 32px));
+    margin-inline: auto;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .admin-bar .brand-name { font-size: 14px; }
+  .admin-bar .brand-sub { font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: #8492a3; }
+  .admin-bar .brand-avatar { width: 30px; height: 30px; border: 1px solid #e2e9f1; box-shadow: none; }
+  .admin-links { display: flex; gap: 2px; margin-left: 6px; }
+  .admin-links a {
+    font-size: 12.5px;
+    font-weight: 550;
+    color: #5b6b7d;
+    text-decoration: none;
+    padding: 6px 10px;
+    border-radius: 8px;
+  }
+  .admin-links a:hover { background: #eef3f8; color: #1a2634; }
+  .bar-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+  .bar-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    color: #5b6b7d;
+    border: 1px solid transparent;
+    transition: background 0.2s, color 0.2s;
+  }
+  .bar-btn:hover { background: #eef3f8; color: #0a7f92; }
+  .bar-btn svg { width: 17px; height: 17px; }
+
+  .admin-main {
+    width: min(880px, calc(100% - 32px));
+    margin-inline: auto;
+    padding: 24px 0 calc(40px + env(safe-area-inset-bottom));
+  }
+
+  .section-nav {
+    position: sticky;
+    top: 60px;
+    z-index: 25;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 9px 0;
+    margin: -4px 0 10px;
+    background: rgba(243, 246, 250, 0.92);
+    border-bottom: 1px solid rgba(226, 233, 241, 0.7);
+    backdrop-filter: saturate(140%) blur(10px);
+    -webkit-backdrop-filter: saturate(140%) blur(10px);
+    scrollbar-width: none;
+  }
+  .section-nav::-webkit-scrollbar { display: none; }
+  .section-nav a {
+    flex: none;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid #e2e9f1;
+    background: rgba(255, 255, 255, 0.7);
+    color: #5b6b7d;
+    font-size: 11.5px;
+    font-weight: 550;
+    text-decoration: none;
+    transition: background 0.2s, color 0.2s, border-color 0.2s;
+  }
+  .section-nav a:hover { background: #fff; color: #0a7f92; border-color: rgba(14, 165, 183, 0.35); }
+  .section-nav a.is-current {
+    background: #fff;
+    color: #0a7f92;
+    border-color: rgba(14, 165, 183, 0.45);
+    box-shadow: 0 6px 16px -10px rgba(20, 45, 70, 0.45);
+  }
+  .admin-main section[id] { scroll-margin-top: 128px; }
+  .admin-head { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+  .admin-head h1 { font-size: 23px; font-weight: 750; letter-spacing: -0.02em; }
+  .admin-head p { font-size: 12px; color: #8492a3; margin-top: 3px; }
+  .admin-head-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .dirty {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #b06a12;
+  }
+  .dirty i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+  .admin-main .card {
+    background: #fff;
+    border: 1px solid #e6ecf3;
+    box-shadow: 0 10px 30px -26px rgba(20, 45, 70, 0.55);
+    border-radius: 18px;
+    padding: 22px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .admin-main .card::before { display: none; }
+  .admin-main .card + .card { margin-top: 14px; }
+  .admin-main .sec-head { margin-bottom: 16px; }
+  .admin-main .sec-title { font-size: 13px; letter-spacing: 0.06em; color: #405264; }
+  .admin-main .sec-note { font-size: 11px; }
+  .admin-main .btn { min-height: 38px; font-size: 12.5px; border-radius: 10px; }
+  .admin-main .btn-primary { box-shadow: none; }
+  .admin-main .input, .admin-main .ta { background: #fbfcfe; border-color: #dde5ee; border-radius: 10px; font-size: 13.5px; }
+  .admin-main .input:focus, .admin-main .ta:focus { background: #fff; }
+
+  .upload-row { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  .uploader-cell { display: grid; gap: 6px; align-content: start; }
+  .clear-btn {
+    justify-self: start;
+    font-size: 11px;
+    color: #8492a3;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    padding: 1px 2px;
+    border-radius: 4px;
+  }
+  .clear-btn:hover { color: #c8494f; }
+  .uploader {
+    position: relative;
+    display: block;
+    border-radius: 12px;
+    border: 1px dashed #d8e2ec;
+    background: #f8fafc;
+    overflow: hidden;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .uploader:hover { border-color: rgba(14, 165, 183, 0.5); background: #f4f9fb; }
+  .uploader:focus-within { border-color: rgba(14, 165, 183, 0.65); box-shadow: 0 0 0 3px rgba(14, 165, 183, 0.12); }
+  .uploader input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .uploader .preview { display: block; background-size: cover; background-position: center; background-color: #eef3f8; }
+  .uploader.avatar { display: grid; justify-items: center; padding-top: 12px; }
+  .uploader.avatar .preview { width: 76px; height: 76px; border-radius: 50%; }
+  .uploader.bg .preview { width: 100%; aspect-ratio: 16 / 9; }
+  .uploader .cap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 7px 10px;
+    font-size: 11px;
+    color: #8492a3;
+    font-weight: 550;
+  }
+  .uploader .cap svg { width: 13px; height: 13px; }
+  .uploading {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgba(255, 255, 255, 0.78);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #0a7f92;
+  }
+
+  .slider-row { display: flex; align-items: center; gap: 12px; }
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 4px;
+    border-radius: 999px;
+    outline: none;
+    background: linear-gradient(90deg, #0ea5b7, #0ea5b7) no-repeat, #e6edf4;
+    background-size: var(--fill, 2.5%) 100%, 100% 100%;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    border: 2px solid #0ea5b7;
+    box-shadow: 0 2px 6px rgba(20, 45, 70, 0.2);
+    cursor: pointer;
+  }
+  .slider-val { min-width: 42px; text-align: right; font-size: 12px; font-weight: 650; color: #0a7f92; font-variant-numeric: tabular-nums; }
+
+  .edit-list { display: grid; gap: 9px; }
+  .edit-item { border: 1px solid #e8eef5; border-radius: 12px; padding: 12px; background: #fbfcfe; }
+  .edit-item-head { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+  .edit-item-head .idx {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    display: grid;
+    place-items: center;
+    background: #e8f6f8;
+    color: #0a7f92;
+    font-size: 10px;
+    font-weight: 700;
+  }
+  .edit-item-head b { font-size: 11px; color: #8492a3; font-weight: 550; letter-spacing: 0.04em; }
+  .icon-del {
+    margin-left: auto;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    color: #9aa8b8;
+    transition: color 0.2s, background 0.2s;
+  }
+  .icon-del:hover { color: #c8494f; background: #fdeff0; }
+  .icon-del svg { width: 14px; height: 14px; }
+  .edit-item .field + .field { margin-top: 8px; }
+  .edit-item .input, .edit-item .ta { font-size: 13px; }
+  .edit-item .ta { min-height: 58px; }
+  .empty-tip { padding: 18px 10px; text-align: center; font-size: 12px; color: #8492a3; border: 1px dashed #dfe7f0; border-radius: 12px; }
+
+  /* 登录 */
+  .login-wrap { min-height: calc(100vh - 60px); display: grid; place-items: center; padding: 24px 16px 60px; }
+  .login-card { width: min(380px, 100%); padding: 28px; }
+  .login-logo {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    background: #0ea5b7;
+    color: #fff;
+    margin-bottom: 16px;
+  }
+  .login-logo svg { width: 22px; height: 22px; }
+  .login-card h1 { font-size: 20px; font-weight: 750; letter-spacing: -0.01em; }
+  .login-card p { font-size: 12px; color: #8492a3; margin: 4px 0 18px; }
+  .pwd-wrap { position: relative; }
+  .pwd-wrap .input { padding-right: 42px; }
+  .pwd-toggle { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; color: #8492a3; }
+  .pwd-toggle:hover { color: #0a7f92; }
+  .pwd-toggle svg { width: 16px; height: 16px; }
+  .login-foot { font-size: 10.5px; color: #9aa8b8; text-align: center; margin-top: 14px; line-height: 1.7; }
+  .login-card .btn { margin-top: 4px; }
+
+  .mobile-save { display: none; }
+  @media (max-width: 760px) {
+    .admin-main { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+    .admin-bar-inner { width: calc(100% - 24px); height: 56px; }
+    .section-nav { top: 56px; }
+    .admin-links { display: none; }
+    .admin-main { width: calc(100% - 24px); padding-top: 18px; }
+    .admin-head h1 { font-size: 20px; }
+    .admin-head-actions { width: auto; margin-left: auto; }
+    .admin-head-actions .save-top,
+    .admin-head-actions .preview-top { display: none; }
+    .admin-main .card { padding: 17px; border-radius: 16px; }
+    .mobile-save {
+      display: flex;
+      position: fixed;
+      z-index: 35;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      gap: 8px;
+      padding: 9px 12px calc(9px + env(safe-area-inset-bottom));
+      background: rgba(255, 255, 255, 0.94);
+      border-top: 1px solid #e6ecf3;
+      backdrop-filter: blur(10px);
+    }
+    .mobile-save .btn { flex: 1; }
+    .uploader.avatar .preview { width: 64px; height: 64px; }
+    .login-card { padding: 22px 18px; }
+  }
+</style>
+</head>
+<body>
+<header class="admin-bar">
+  <div class="admin-bar-inner">
+    <a class="brand" href="/" aria-label="打开站点首页">
+      <span class="brand-avatar ph" id="brandAvatar" aria-hidden="true">后</span>
+      <span class="brand-text">
+        <span class="brand-name">内容管理</span>
+        <span class="brand-sub">Admin</span>
+      </span>
+    </a>
+    <nav class="admin-links" aria-label="后台导航">
+      <a href="/">首页</a>
+    </nav>
+    <div class="bar-actions">
+      <a class="bar-btn" href="/" target="_blank" rel="noopener" aria-label="查看站点" title="查看站点">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14 21 3"/></svg>
+      </a>
+      <button class="bar-btn" id="logoutBtn" type="button" aria-label="退出登录" title="退出登录" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="admin-main">
+  <section class="login-wrap" id="loginView">
+    <div class="card login-card">
+      <div class="login-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v2"/></svg>
+      </div>
+      <h1>进入后台</h1>
+      <p>输入管理密码，编辑站点内容。</p>
+      <div class="field">
+        <label for="pwd">管理密码</label>
+        <div class="pwd-wrap">
+          <input class="input" id="pwd" type="password" autocomplete="current-password" placeholder="请输入密码">
+          <button class="pwd-toggle" type="button" id="pwdToggle" aria-label="显示密码">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+        <div class="field-foot"><span class="err" id="loginErr" role="alert"></span></div>
+      </div>
+      <button class="btn btn-primary btn-block" type="button" id="loginBtn">登录</button>
+      <div class="login-foot">连续输错会临时锁定，请勿随意尝试。</div>
+    </div>
+  </section>
+
+  <section id="appView" hidden>
+    <div class="admin-head">
+      <div>
+        <h1>内容管理</h1>
+        <p>保存后即时生效，首页会同步。</p>
+      </div>
+      <div class="admin-head-actions">
+        <span class="dirty" id="dirtyTag" hidden><i></i>未保存</span>
+        <button class="btn btn-ghost preview-top" type="button" id="previewBtn">预览</button>
+        <button class="btn btn-primary save-top" type="button" data-save title="Ctrl / ⌘ + S">保存</button>
+      </div>
+    </div>
+
+    <nav class="section-nav" aria-label="快速跳到分区">
+      <a href="#sec-profile">头像与称呼</a>
+      <a href="#sec-intro">个人介绍</a>
+      <a href="#sec-games">玩的游戏</a>
+      <a href="#sec-socials">社交链接</a>
+      <a href="#sec-appearance">背景与外观</a>
+      <a href="#sec-icp">ICP 备案</a>
+    </nav>
+
+    <section class="card" id="sec-profile">
+      <div class="sec-head"><h2 class="sec-title">头像与称呼</h2><span class="sec-note">首页第一眼</span></div>
+      <div class="upload-row" style="grid-template-columns:auto 1fr;align-items:start">
+        <div class="uploader-cell">
+          <label class="uploader avatar" title="点击上传头像">
+            <span class="preview" id="avatarPrev" role="img" aria-label="头像预览"></span>
+            <input type="file" id="avatarFile" accept="image/*">
+            <span class="uploading" id="avatarUp" hidden>上传中…</span>
+            <span class="cap">更换头像</span>
+          </label>
+          <button class="clear-btn" type="button" data-clear="avatar">移除头像</button>
+        </div>
+        <div class="form-stack" style="gap:11px">
+          <div class="field">
+            <label for="name">名字</label>
+            <input class="input" id="name" maxlength="30" placeholder="显示在顶栏">
+          </div>
+          <div class="field">
+            <label for="tagline">一句话简介 <span class="opt">可选</span></label>
+            <input class="input" id="tagline" maxlength="120" placeholder="例如：主玩终末地，偶尔 VRChat">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="sec-intro">
+      <div class="sec-head"><h2 class="sec-title">个人介绍</h2><span class="sec-note">换行会保留</span></div>
+      <div class="form-stack">
+        <div class="field">
+          <label for="intro">关于我 <span class="opt">最多 2000 字</span></label>
+          <textarea class="ta" id="intro" maxlength="2000" style="min-height:130px" placeholder="介绍一下自己吧…"></textarea>
+        </div>
+        <div class="form-row two">
+          <div class="field"><label for="titleIntro">「关于我」标题</label><input class="input" id="titleIntro" maxlength="20" placeholder="关于我"></div>
+          <div class="field"><label for="titleProjects">「游戏」标题</label><input class="input" id="titleProjects" maxlength="20" placeholder="玩的游戏"></div>
+        </div>
+        <div class="field"><label for="titleSocials">「社交」标题</label><input class="input" id="titleSocials" maxlength="20" placeholder="在其他地方"></div>
+      </div>
+    </section>
+
+    <section class="card" id="sec-games">
+      <div class="sec-head"><h2 class="sec-title">玩的游戏</h2><span class="sec-note">描述写「200+小时」会显示在右侧</span></div>
+      <div class="edit-list" id="projects"></div>
+      <button class="btn btn-ghost btn-block" type="button" id="addProject" style="margin-top:9px">＋ 添加一个</button>
+    </section>
+
+    <section class="card" id="sec-socials">
+      <div class="sec-head"><h2 class="sec-title">社交链接</h2><span class="sec-note">抖音 / 快手 / Telegram…</span></div>
+      <div class="edit-list" id="socials"></div>
+      <button class="btn btn-ghost btn-block" type="button" id="addSocial" style="margin-top:9px">＋ 添加一条</button>
+    </section>
+
+    <section class="card" id="sec-appearance">
+      <div class="sec-head"><h2 class="sec-title">背景与外观</h2><span class="sec-note">手机、电脑分别设置</span></div>
+      <div class="upload-row">
+        <div class="uploader-cell">
+          <label class="uploader bg" title="上传手机背景">
+            <span class="preview" id="bgMobilePrev"></span>
+            <input type="file" id="bgMobileFile" accept="image/*">
+            <span class="uploading" id="bgMobileUp" hidden>上传中…</span>
+            <span class="cap">手机背景（竖图）
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/></svg>
+            </span>
+          </label>
+          <button class="clear-btn" type="button" data-clear="bgMobile">移除</button>
+        </div>
+        <div class="uploader-cell">
+          <label class="uploader bg" title="上传电脑背景">
+            <span class="preview" id="bgDesktopPrev"></span>
+            <input type="file" id="bgDesktopFile" accept="image/*">
+            <span class="uploading" id="bgDesktopUp" hidden>上传中…</span>
+            <span class="cap">电脑背景（横图）
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+            </span>
+          </label>
+          <button class="clear-btn" type="button" data-clear="bgDesktop">移除</button>
+        </div>
+      </div>
+      <div class="field" style="margin-top:14px">
+        <label for="bgBlur">背景模糊 <span class="opt">0 最清晰</span></label>
+        <div class="slider-row">
+          <input type="range" id="bgBlur" min="0" max="40" step="1" value="1">
+          <span class="slider-val" id="blurVal">1 px</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="sec-icp">
+      <div class="sec-head"><h2 class="sec-title">ICP 备案</h2><span class="sec-note">留空则不显示</span></div>
+      <div class="form-row two">
+        <div class="field"><label for="icp">备案号</label><input class="input" id="icp" maxlength="60" placeholder="蒙ICP备2026000001号-1"></div>
+        <div class="field"><label for="icpUrl">备案链接</label><input class="input" id="icpUrl" maxlength="300" placeholder="https://beian.miit.gov.cn/"></div>
+      </div>
+    </section>
+
+  </section>
+</main>
+
+<div class="mobile-save" id="mobileSaveBar" hidden>
+  <button class="btn btn-ghost" type="button" id="mobilePreview" title="打开首页（保存后才会显示新内容）">预览</button>
+  <button class="btn btn-primary" type="button" data-save title="Ctrl / ⌘ + S">保存修改</button>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+
+  var cfg = null;
+  var dirty = false;
+
+  var toastTimer;
+  function toast(msg, type) {
+    var el = $('toast');
+    el.textContent = msg;
+    el.className = 'toast show' + (type ? ' ' + type : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2400);
+  }
+
+  function setAuthed(authed) {
+    $('loginView').hidden = authed;
+    $('appView').hidden = !authed;
+    $('logoutBtn').hidden = !authed;
+    $('mobileSaveBar').hidden = !authed;
+    return authed;
+  }
+
+  async function checkAuth() {
+    try {
+      var res = await fetch('/api/tzq0t/ping', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      var d = await res.json();
+      return res.ok && d.ok;
+    } catch (e) { return false; }
+  }
+
+  async function doLogin() {
+    var v = $('pwd').value;
+    if (!v) { $('loginErr').textContent = '请输入密码'; return; }
+    var btn = $('loginBtn');
+    btn.disabled = true;
+    btn.textContent = '验证中…';
+    try {
+      var res = await fetch('/api/tzq0t/login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: v })
+      });
+      var d = await res.json();
+      if (!res.ok || !d.ok) throw new Error(d.msg || '密码不正确');
+      $('pwd').value = '';
+      setAuthed(true);
+      await bootApp();
+      toast('登录成功', 'ok');
+    } catch (err) {
+      $('loginErr').textContent = err.message || '登录失败';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '登录';
+    }
+  }
+  $('loginBtn').addEventListener('click', doLogin);
+  $('pwd').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+  $('pwdToggle').addEventListener('click', function () {
+    var p = $('pwd');
+    p.type = p.type === 'password' ? 'text' : 'password';
+  });
+  $('logoutBtn').addEventListener('click', function () {
+    if (dirty && !confirm('还有未保存的修改，确定退出？')) return;
+    fetch('/api/tzq0t/logout', { method: 'POST', credentials: 'same-origin' })
+      .catch(function () {})
+      .then(function () { location.reload(); });
+  });
+
+  function fields(p) {
+    $('name').value = p.name || '';
+    $('tagline').value = p.tagline || '';
+    $('intro').value = p.intro || '';
+    $('titleIntro').value = p.titleIntro || '关于我';
+    $('titleProjects').value = p.titleProjects || '玩的游戏';
+    $('titleSocials').value = p.titleSocials || '在其他地方';
+    $('icp').value = p.icp || '';
+    $('icpUrl').value = p.icpUrl || 'https://beian.miit.gov.cn/';
+    $('bgBlur').value = Math.max(0, Math.min(40, Number(p.bgBlur) || 0));
+    updateBlur();
+    preview($('avatarPrev'), p.avatar);
+    preview($('bgMobilePrev'), p.bgMobile);
+    preview($('bgDesktopPrev'), p.bgDesktop);
+    $('avatarPrev').dataset.value = p.avatar || '';
+    $('bgMobilePrev').dataset.value = p.bgMobile || '';
+    $('bgDesktopPrev').dataset.value = p.bgDesktop || '';
+  }
+  function preview(el, url) {
+    el.style.backgroundImage = url ? 'url("' + String(url).replace(/"/g, '%22') + '")' : 'none';
+  }
+  function updateBlur() {
+    var v = Number($('bgBlur').value);
+    $('blurVal').textContent = v + ' px';
+    $('bgBlur').style.setProperty('--fill', (v / 40 * 100) + '%');
+  }
+  $('bgBlur').addEventListener('input', function () { updateBlur(); markDirty(); });
+
+  function projRow(x, i) {
+    x = x || { title: '', desc: '', link: '' };
+    return '<div class="edit-item">'
+      + '<div class="edit-item-head"><span class="idx">' + (i + 1) + '</span><b>游戏</b>'
+      + '<button class="icon-del" type="button" data-del aria-label="删除这一项"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div>'
+      + '<div class="field"><label>名称</label><input class="input p-title" maxlength="60" placeholder="游戏名称" value="' + esc(x.title) + '"></div>'
+      + '<div class="field"><label>描述 <span class="opt">时长 / 一句话</span></label><textarea class="ta p-desc" maxlength="300" placeholder="200+小时">' + esc(x.desc) + '</textarea></div>'
+      + '<div class="field"><label>链接 <span class="opt">可选</span></label><input class="input p-link" maxlength="300" placeholder="https://" value="' + esc(x.link) + '"></div>'
+      + '</div>';
+  }
+  function socRow(x, i) {
+    x = x || { label: '', url: '' };
+    return '<div class="edit-item">'
+      + '<div class="edit-item-head"><span class="idx">' + (i + 1) + '</span><b>链接</b>'
+      + '<button class="icon-del" type="button" data-del aria-label="删除这一项"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div>'
+      + '<div class="field"><label>平台</label><input class="input s-label" maxlength="30" placeholder="抖音 / B站 / Telegram" value="' + esc(x.label) + '"></div>'
+      + '<div class="field"><label>链接</label><input class="input s-url" maxlength="300" placeholder="https://" value="' + esc(x.url) + '"></div>'
+      + '</div>';
+  }
+  function renderList(container, list, rowFn) {
+    if (!list.length) {
+      container.innerHTML = '<div class="empty-tip">还没有内容，点下面添加</div>';
+      return;
+    }
+    container.innerHTML = list.map(rowFn).join('');
+  }
+  function renderProjects() { renderList($('projects'), cfg.profile.projects || [], projRow); }
+  function renderSocials() { renderList($('socials'), cfg.profile.socials || [], socRow); }
+
+  function readProjects() {
+    return [].slice.call(document.querySelectorAll('#projects .edit-item')).map(function (it) {
+      return {
+        title: it.querySelector('.p-title').value.trim(),
+        desc: it.querySelector('.p-desc').value.trim(),
+        link: it.querySelector('.p-link').value.trim()
+      };
+    }).filter(function (x) { return x.title || x.desc || x.link; });
+  }
+  function readSocials() {
+    return [].slice.call(document.querySelectorAll('#socials .edit-item')).map(function (it) {
+      return {
+        label: it.querySelector('.s-label').value.trim(),
+        url: it.querySelector('.s-url').value.trim()
+      };
+    }).filter(function (x) { return x.label || x.url; });
+  }
+
+  $('addProject').addEventListener('click', function () {
+    cfg.profile.projects = readProjects();
+    cfg.profile.projects.push({ title: '', desc: '', link: '' });
+    renderProjects();
+    markDirty();
+    var all = $('projects').querySelectorAll('.p-title');
+    if (all.length) all[all.length - 1].focus();
+  });
+  $('addSocial').addEventListener('click', function () {
+    cfg.profile.socials = readSocials();
+    cfg.profile.socials.push({ label: '', url: '' });
+    renderSocials();
+    markDirty();
+  });
+  function onListClick(e) {
+    var del = e.target.closest('[data-del]');
+    if (!del) return;
+    var item = del.closest('.edit-item');
+    var parent = item.parentElement;
+    item.remove();
+    if (parent.id === 'projects') {
+      cfg.profile.projects = readProjects();
+      if (cfg.profile.projects.length) renderProjects();
+      else parent.innerHTML = '<div class="empty-tip">还没有内容，点下面添加</div>';
+    } else {
+      cfg.profile.socials = readSocials();
+      if (cfg.profile.socials.length) renderSocials();
+      else parent.innerHTML = '<div class="empty-tip">还没有内容，点下面添加</div>';
+    }
+    markDirty();
+  }
+  $('projects').addEventListener('click', onListClick);
+  $('socials').addEventListener('click', onListClick);
+
+  function markDirty() {
+    dirty = true;
+    $('dirtyTag').hidden = false;
+  }
+  document.querySelectorAll('input, textarea').forEach(function (el) {
+    if (el.type === 'file' || el.type === 'range' || el.type === 'password') return;
+    el.addEventListener('input', markDirty);
+  });
+  $('projects').addEventListener('input', markDirty);
+  $('socials').addEventListener('input', markDirty);
+  document.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && (e.key === 's' || e.key === 'S')) {
+      e.preventDefault();
+      if (!$('appView').hidden) saveAll();
+    }
+  });
+  window.addEventListener('beforeunload', function (e) {
+    if (!dirty) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+
+  async function upload(file, prevEl, upEl) {
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) { toast('图片不能超过 8MB', 'err'); return; }
+    upEl.hidden = false;
+    try {
+      var dataUrl = await new Promise(function (res, rej) {
+        var fr = new FileReader();
+        fr.onload = function () { res(fr.result); };
+        fr.onerror = rej;
+        fr.readAsDataURL(file);
+      });
+      var r = await fetch('/api/tzq0t/upload', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dataUrl: dataUrl })
+      });
+      var d = await r.json();
+      if (!r.ok || !d.ok) throw new Error(d.msg || '上传失败');
+      prevEl.dataset.value = d.url;
+      prevEl.style.backgroundImage = 'url("' + d.url + '")';
+      markDirty();
+      toast('图片已上传，记得保存', 'ok');
+    } catch (err) {
+      toast(err.message || '上传失败', 'err');
+    } finally {
+      upEl.hidden = true;
+    }
+  }
+  function clearImage(key) {
+    var map = {
+      avatar: ['avatarPrev', '头像'],
+      bgMobile: ['bgMobilePrev', '手机背景'],
+      bgDesktop: ['bgDesktopPrev', '电脑背景']
+    };
+    var item = map[key];
+    if (!item) return;
+    var el = $(item[0]);
+    el.dataset.value = '';
+    el.style.backgroundImage = 'none';
+    markDirty();
+    toast(item[1] + '已移除，保存后生效', 'ok');
+  }
+  document.querySelectorAll('[data-clear]').forEach(function (btn) {
+    btn.addEventListener('click', function () { clearImage(btn.dataset.clear); });
+  });
+  $('avatarFile').addEventListener('change', function (e) { upload(e.target.files[0], $('avatarPrev'), $('avatarUp')); });
+  $('bgMobileFile').addEventListener('change', function (e) { upload(e.target.files[0], $('bgMobilePrev'), $('bgMobileUp')); });
+  $('bgDesktopFile').addEventListener('change', function (e) { upload(e.target.files[0], $('bgDesktopPrev'), $('bgDesktopUp')); });
+
+  function collect() {
+    return {
+      profile: {
+        avatar: $('avatarPrev').dataset.value || '',
+        name: $('name').value.trim(),
+        tagline: $('tagline').value.trim(),
+        intro: $('intro').value,
+        titleIntro: $('titleIntro').value.trim(),
+        titleProjects: $('titleProjects').value.trim(),
+        titleSocials: $('titleSocials').value.trim(),
+        bgMobile: $('bgMobilePrev').dataset.value || '',
+        bgDesktop: $('bgDesktopPrev').dataset.value || '',
+        bgBlur: Number($('bgBlur').value),
+        icp: $('icp').value.trim(),
+        icpUrl: $('icpUrl').value.trim(),
+        projects: readProjects(),
+        socials: readSocials()
+      }
+    };
+  }
+  var saving = false;
+  async function saveAll() {
+    if (saving) return;
+    saving = true;
+    var btns = document.querySelectorAll('[data-save]');
+    btns.forEach(function (b) { b.disabled = true; });
+    try {
+      var r = await fetch('/api/tzq0t/save', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(collect())
+      });
+      var d = await r.json();
+      if (!r.ok || !d.ok) throw new Error(d.msg || '保存失败');
+      dirty = false;
+      $('dirtyTag').hidden = true;
+      btns.forEach(function (b) {
+        if (b.dataset.label === undefined) b.dataset.label = b.textContent;
+        b.textContent = '已保存';
+        setTimeout(function () { b.textContent = b.dataset.label; }, 1400);
+      });
+      toast('已保存', 'ok');
+    } catch (err) {
+      toast(err.message || '保存失败', 'err');
+    } finally {
+      saving = false;
+      btns.forEach(function (b) { b.disabled = false; });
+    }
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-save]');
+    if (b) { e.preventDefault(); saveAll(); }
+  });
+  function previewSite() { window.open('/', '_blank', 'noopener'); }
+  $('previewBtn').addEventListener('click', previewSite);
+  $('mobilePreview').addEventListener('click', previewSite);
+
+  function setupSectionSpy() {
+    var links = [].slice.call(document.querySelectorAll('.section-nav a'));
+    if (!links.length) return;
+    var sections = links.map(function (a) {
+      return document.querySelector(a.getAttribute('href'));
+    }).filter(Boolean);
+    function update() {
+      var idx = 0;
+      sections.forEach(function (s, i) {
+        if (s.getBoundingClientRect().top <= 300) idx = i;
+      });
+      links.forEach(function (a, i) {
+        a.classList.toggle('is-current', i === idx);
+        if (i === idx) a.setAttribute('aria-current', 'true');
+        else a.removeAttribute('aria-current');
+      });
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    update();
+  }
+
+  function loadAvatar() {
+    var el = $('brandAvatar');
+    var url = cfg.profile.avatar;
+    var m = String(url || '').match(/^(https?:\/\/[^\s]+|\/assets\/[^\s]+)$/);
+    if (!m) return;
+    var img = new Image();
+    img.onload = function () {
+      el.classList.remove('ph');
+      el.textContent = '';
+      el.style.backgroundImage = 'url("' + m[0].replace(/"/g, '%22') + '")';
+    };
+    img.src = m[0];
+  }
+
+  async function bootApp() {
+    var r = await fetch('/api/config', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    var d = await r.json();
+    if (!d.ok) throw new Error('配置读取失败');
+    cfg = d.data;
+    fields(cfg.profile);
+    renderProjects();
+    renderSocials();
+    loadAvatar();
+    setupSectionSpy();
+    dirty = false;
+    $('dirtyTag').hidden = true;
+    document.title = '内容管理 · ' + ((cfg.profile.name || '').trim() || '个人小站');
+  }
+
+  (async function init() {
+    var authed = setAuthed(await checkAuth());
+    if (!authed) {
+      setTimeout(function () { $('pwd').focus(); }, 150);
+      return;
+    }
+    try { await bootApp(); } catch (e) { toast('读取配置失败，请刷新重试', 'err'); }
+  })();
+})();
+</script>
+<script src="/assets/overscroll.js?v=1"></script>
+</body>
+</html>

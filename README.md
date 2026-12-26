@@ -1,0 +1,162 @@
+# Sis-Blog
+
+一个零依赖、单文件服务端的个人静态小站：前台是纯 HTML/CSS/JS，后台是一个可视化改内容的轻面板，跑起来只需要一个 `node`。
+
+不用数据库、不用脚手架、不用构建工具。改完内容直接写回 `data.json`，刷新页面就是最新站点。
+
+## 特性
+
+- **零依赖**：`server.mjs` 只用 Node 内置模块（http / fs / crypto / zlib），不需要 `npm install`
+- **单文件服务端**：静态资源、后台 API、音乐代理、robots、sitemap 全在一个文件里
+- **可视化后台**：头像、名字、签名、简介、项目卡片、社交链接、背景图、毛玻璃模糊度、备案信息，都在后台点几下改完
+- **随机化入口**：后台页面名与后台 API 前缀可通过环境变量改掉，旧的可猜测路径统一返回 404，降低被扫描器摸到的概率
+- **会话鉴权**：登录后发放 HttpOnly + SameSite=Lax 的会话 Cookie，默认 8 小时，活跃自动续期；连续登录失败会被临时锁定并返回 429
+- **密码不落默认值**：优先读环境变量，其次读 `config.json`；两者都没有时现场生成 16 位随机密码并落盘（权限 600），绝不回退到固定默认密码
+- **图片上传**：后台直接传头像与背景图，服务端负责落盘与改名
+- **音乐挂件**：前台可按需开启，服务端做直链与歌词解析并缓存，避免前端跨域
+- **中文排版细节**：响应式布局、移动端安全区适配、`prefers-reduced-motion` 兼容、跳过导航的无障碍链接
+- **SEO 现成**：自动 `robots.txt`、`sitemap.xml`、`security.txt`，页面带 description 与 theme-color
+
+## 目录结构
+
+```
+Sis-Blog/
+├── server.mjs        # 服务端：静态文件 + 后台 API + 音乐代理
+├── index.html        # 前台首页
+├── panel.html        # 后台面板（登录 + 内容编辑）
+├── 404.html          # 404 页
+├── data.json         # 站点内容（后台保存时写回这里）
+└── assets/
+    ├── theme.css     # 主题样式
+    ├── music.js      # 音乐挂件
+    ├── extras.js     # 前台交互增强
+    └── overscroll.js # 滚动回弹细节
+```
+
+运行时还会在根目录生成两个文件，**都不要提交进仓库**（已在 `.gitignore` 中排除）：
+
+| 文件 | 用途 |
+| --- | --- |
+| `config.json` | 运行期配置，含后台密码（权限 600） |
+| `admin-password.txt` | 首次启动生成的随机密码留档（权限 600） |
+
+## 快速开始
+
+```bash
+git clone https://github.com/BeiMaoKeJi/Sis-Blog.git
+cd Sis-Blog
+node server.mjs
+```
+
+启动后终端会打印本机、内网与后台地址。默认端口 3081。
+
+首次启动若没有配置密码，会生成一个随机密码并打印在终端：
+
+```
+[注意] 未找到后台密码，已生成随机密码
+后台密码 : XXXXXXXXXXXXXXXX
+```
+
+打开 `http://127.0.0.1:3081/panel.html` 登录后台，改完内容点保存即可。
+
+想自己指定密码，用环境变量启动：
+
+```bash
+BLOG_ADMIN_PASSWORD='你的密码' PORT=8080 node server.mjs
+```
+
+## 环境变量
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `PORT` | `3081` | 监听端口 |
+| `HOST` | `0.0.0.0` | 监听地址，只想本机访问就填 `127.0.0.1` |
+| `BLOG_ADMIN_PASSWORD` | 无 | 后台密码，优先级最高，建议生产环境用它 |
+| `BLOG_PAGE_ADMIN` | `panel.html` | 后台页面文件名，可改成不显眼的名字 |
+| `BLOG_PAGE_INDEX` | `index.html` | 首页文件名 |
+| `BLOG_PAGE_404` | `404.html` | 404 页文件名 |
+| `BLOG_ADMIN_API` | `/api/tzq0t` | 后台 API 前缀，建议改成自己的随机串 |
+| `BLOG_SECURE_COOKIE` | 未设置 | 设为 `1` 时后台 Cookie 加 `Secure`，仅 HTTPS 下需要 |
+
+> 走 HTTPS（含反代）时再开 `BLOG_SECURE_COOKIE=1`；纯 IP + HTTP 访问时不要开，否则登录状态写不进去。
+
+## 后台怎么用
+
+1. 首页右上角进入后台（地址就是 `/<BLOG_PAGE_ADMIN>`）
+2. 登录后分区编辑：基本信息、项目卡片、社交链接、背景与外观、备案信息
+3. 头像与背景图可直接上传，也可填外链
+4. 点保存写入 `data.json`，前台刷新即生效
+5. 左上角可预览前台、退出登录
+
+连续多次登录失败会触发临时锁定（返回 429），等一会儿再试。
+
+## 部署
+
+最省事的方式是用 systemd 常驻。以 `/srv/sis-blog` 为例：
+
+```ini
+[Unit]
+Description=Sis-Blog
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/srv/sis-blog
+Environment=PORT=3081
+Environment=BLOG_ADMIN_PASSWORD=换成你自己的密码
+ExecStart=/usr/bin/node /srv/sis-blog/server.mjs
+Restart=always
+RestartSec=3
+User=nobody
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now sis-blog
+sudo systemctl status sis-blog
+```
+
+需要域名与 HTTPS 时，前面挂一层 Nginx 反代，并把 `X-Forwarded-Proto` 透传过来：
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:3081;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+## 接口一览
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/health` | 健康检查，返回运行时长与端口 |
+| GET | `/api/config` | 读取前台需要的站点配置（不含密码） |
+| GET | `/api/music/track?id=` | 音乐直链解析（带缓存） |
+| GET | `/api/music/lyric?id=` | 歌词解析（带缓存） |
+| POST | `<BLOG_ADMIN_API>/login` | 后台登录 |
+| GET | `<BLOG_ADMIN_API>/ping` | 会话校验 |
+| POST | `<BLOG_ADMIN_API>/save` | 保存站点内容 |
+| POST | `<BLOG_ADMIN_API>/upload` | 上传头像 / 背景图 |
+| POST | `<BLOG_ADMIN_API>/logout` | 退出登录 |
+
+## 安全说明
+
+- 后台密码只存在服务端，前端只拿到会话 Cookie
+- Cookie 为 `HttpOnly` + `SameSite=Lax`，脚本读不到
+- 所有响应带 `X-Frame-Options: DENY` 与 CSP，禁止被外部页面嵌套
+- 内容保存接口对字段做了类型与长度收敛，外链只接受 `http(s)`
+- 后台入口与 API 前缀可改名；旧的可猜测路径统一 404
+- `config.json` 与 `admin-password.txt` 已列入 `.gitignore`，请勿提交、勿打包分发给他人
+
+如果这台机器是多人共用或暴露在公网，建议：改用 `BLOG_ADMIN_PASSWORD` 注入密码、把 `BLOG_ADMIN_API` 换成随机串、限制来源 IP、并只监听内网。
+
+## 许可
+
+本项目采用 SIS-NO-CLAUDE-1.0（`LicenseRef-SIS-NO-CLAUDE-1.0`）：对绝大多数使用者按宽松条款授权，可自由使用、修改、分发；但不授权 Anthropic / Claude 及其关联公司用于训练、微调、评估或蒸馏。完整条款见仓库内 `LICENSE`。
+
+这是 source-available，不是 OSI 意义上的开源许可。

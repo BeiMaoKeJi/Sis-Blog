@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eaf0f6">
+<meta name="robots" content="noindex">
+<title>页面走丢了 · 个人小站</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230ea5b7'/%3E%3Cpath d='M20 44V22l8 10 4-6 4 6 8-10v22' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/theme.css?v=53">
+<script>document.documentElement.classList.add('js');</script>
+<style>
+  .error-card {
+    max-width: 720px;
+    margin-inline: auto;
+    text-align: center;
+    padding: clamp(40px, 9vw, 72px) 24px;
+    margin-top: clamp(10px, 6vh, 56px);
+  }
+  .error-code {
+    font-size: clamp(60px, 15vw, 88px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.05em;
+    color: var(--teal);
+    opacity: 0.9;
+    font-variant-numeric: tabular-nums;
+  }
+  .error-card h1 {
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin-top: 14px;
+  }
+  .error-card p {
+    font-size: 13px;
+    color: var(--ink-2);
+    margin-top: 6px;
+    line-height: 1.8;
+  }
+  .error-card .form-actions {
+    justify-content: center;
+    margin-top: 22px;
+  }
+</style>
+</head>
+<body class="site">
+<img class="bg-img" id="bg" alt="" aria-hidden="true" decoding="async">
+<div class="bg-veil" aria-hidden="true"></div>
+
+<header class="topbar">
+  <a class="brand" href="/" aria-label="回到首页">
+    <span class="brand-avatar ph" id="brandAvatar" aria-hidden="true">?</span>
+    <span class="brand-text">
+      <span class="brand-name" id="brandName">个人小站</span>
+      <span class="brand-sub">Lost page</span>
+    </span>
+  </a>
+  <div class="tb-right">
+    <div class="tb-uptime">404</div>
+    <div class="tb-clock">Not found</div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap">
+    <a class="back-link" href="/">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
+      返回首页
+    </a>
+
+    <section class="card error-card">
+      <div class="error-code">404</div>
+      <h1>这里什么都没有</h1>
+      <p>地址可能打错了，或者这个页面已经被删掉。</p>
+      <div class="form-actions">
+        <a class="btn btn-primary" href="/">回首页看看</a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div class="footer-links">
+        <span>© <span id="year">2026</span> <span id="footName">个人小站</span></span>
+        <span class="footer-dot">·</span>
+        <a href="/">首页</a>
+      </div>
+    </footer>
+  </div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  function loadAvatar(el, url, name) {
+    var fb = (String(name || '').trim().slice(0, 1) || '?').toUpperCase();
+    el.textContent = fb;
+    el.classList.add('ph');
+    var m = String(url || '').match(/^(https?:\/\/[^\s]+|\/assets\/[^\s]+)$/);
+    if (!m) return;
+    var img = new Image();
+    img.onload = function () {
+      el.classList.remove('ph');
+      el.textContent = '';
+      el.style.backgroundImage = 'url("' + m[0].replace(/"/g, '%22') + '")';
+    };
+    img.src = m[0];
+  }
+  function applyBg(p) {
+    var url = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches ? (p.bgMobile || p.bgDesktop) : (p.bgDesktop || p.bgMobile);
+    var bg = $('bg');
+    if (!url) { bg.hidden = true; return; }
+    bg.hidden = false;
+    bg.onload = function () { bg.classList.add('is-ready'); };
+    bg.onerror = function () { bg.hidden = true; };
+    bg.src = url;
+    if (bg.complete && bg.naturalWidth) bg.classList.add('is-ready');
+    var blur = Math.max(0, Math.min(40, Number(p.bgBlur) || 0));
+    bg.style.filter = blur > 0 ? 'blur(' + blur + 'px)' : 'none';
+  }
+  fetch('/api/config', { headers: { Accept: 'application/json' } })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (!d || !d.ok) return;
+      var p = d.data.profile || {};
+      var name = (p.name || '').trim() || '个人小站';
+      $('brandName').textContent = name;
+      $('footName').textContent = name;
+      $('year').textContent = new Date().getFullYear();
+      document.title = '页面走丢了 · ' + name;
+      loadAvatar($('brandAvatar'), p.avatar, name);
+      applyBg(p);
+    })
+    .catch(function () {});
+})();
+</script>
+<script src="/assets/overscroll.js?v=1"></script>
+<!--NX:MUSIC--><script src="/assets/music.js?v=31" defer></script><!--/NX:MUSIC--></body>
+</html>

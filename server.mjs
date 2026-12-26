@@ -90,7 +90,7 @@ const OLD_ADMIN_PATHS = new Set(['/admin.html', '/api/admin/login', '/api/admin/
 const DEFAULTS = {
   profile: {
     avatar: '',
-    name: '',
+    name: '我的博客',
     tagline: '',
     intro: '',
     titleIntro: '关于我',
@@ -109,8 +109,22 @@ const DEFAULTS = {
 };
 
 function loadData() {
-  let d;
-  try { d = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch { d = {}; }
+  let d = {};
+  let raw = null;
+  try { raw = fs.readFileSync(DATA_FILE, 'utf8'); } catch (e) { raw = null; }   // 文件不存在属正常首启
+  if (raw !== null) {
+    try {
+      d = JSON.parse(raw);
+    } catch (e) {
+      // 坏文件先改名备份，避免下次保存把它彻底覆盖掉
+      const bak = DATA_FILE + '.broken-' + Date.now();
+      try {
+        fs.renameSync(DATA_FILE, bak);
+        console.error('  [警告] data.json 解析失败，已备份为 ' + path.basename(bak));
+      } catch (e2) {}
+      d = {};
+    }
+  }
   d.profile = Object.assign({}, DEFAULTS.profile, d.profile || {});
   if (!d.startedAt) d.startedAt = new Date().toISOString();
   return d;
@@ -152,16 +166,33 @@ function assetUrl(v, max = 500) {
   if (/^\/assets\/[A-Za-z0-9._-]+$/.test(s2)) return s2;
   return /^https?:\/\//i.test(s2) ? s2 : '';
 }
-function readBody(req, maxBody = MAX_BODY) {
+// 超限时先回 413 再断开连接，避免客户端只看到连接被重置
+function readBody(req, res, maxBody = MAX_BODY) {
   return new Promise(resolve => {
     let b = '';
     let size = 0;
+    let done = false;
     req.on('data', c => {
+      if (done) return;
       size += c.length;
-      if (size > maxBody) { resolve({}); req.destroy(); return; }
+      if (size > maxBody) {
+        done = true;
+        try {
+          res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8', Connection: 'close' });
+          res.end(JSON.stringify({ ok: false, msg: '请求体超过上限' }));
+        } catch (e) {}
+        try { req.destroy(); } catch (e) {}
+        resolve(null);
+        return;
+      }
       b += c;
     });
-    req.on('end', () => { try { resolve(JSON.parse(b || '{}')); } catch { resolve({}); } });
+    req.on('end', () => {
+      if (done) return;
+      done = true;
+      try { resolve(JSON.parse(b || '{}')); } catch (e) { resolve({}); }
+    });
+    req.on('error', () => { if (!done) { done = true; resolve(null); } });
   });
 }
 
@@ -211,7 +242,7 @@ function sendMedia(req, res, code, type, fp, cacheControl) {
   });
 }
 
-const gzCache = new Map();
+const gzCache = new Map();   // 文本类 gzip 结果缓存：key 含 mtime+size，套 CACHE_CAP 上限防长期编辑后膨胀
 function sendFile(req, res, code, type, fp, cacheControl) {
   if (/^(audio|video)\//.test(type || '')) return sendMedia(req, res, code, type, fp, cacheControl);
   fs.readFile(fp, (err, data) => {
@@ -235,7 +266,7 @@ function sendFile(req, res, code, type, fp, cacheControl) {
       const key = fp + ':' + (st ? st.mtimeMs + ':' + st.size : data.length);
       let gz = gzCache.get(key);
       if (!gz) {
-        try { gz = zlib.gzipSync(data, { level: 6 }); gzCache.set(key, gz); } catch { gz = null; }
+        try { gz = zlib.gzipSync(data, { level: 6 }); cacheSet(gzCache, key, gz); } catch { gz = null; }
       }
       if (gz) {
         body = gz;
@@ -250,7 +281,8 @@ function sendFile(req, res, code, type, fp, cacheControl) {
 
 // 同源 + JSON 校验，防跨站提交
 function csrfGuard(req) {
-  if (req.method === 'GET' || req.method === 'OPTIONS') return true;
+  // HEAD 没有 body，必须放行：uptime 探针、curl -I、部分爬虫默认发 HEAD
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return true;
   const ct = req.headers['content-type'] || '';
   if (!ct.includes('application/json')) return false;
   const o = req.headers.origin;
@@ -396,7 +428,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   // 公开：健康检查（内网排障 / 反代探活）
-  if (u.pathname === '/api/health' && req.method === 'GET') {
+  if (u.pathname === '/api/health' && (req.method === 'GET' || req.method === 'HEAD')) {
     const up = process.uptime();
     return json(res, 200, { ok: true, uptime: Math.round(up), port: PORT });
   }
@@ -460,7 +492,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   // 公开：读取站点配置
-  if (u.pathname === '/api/config' && req.method === 'GET') {
+  if (u.pathname === '/api/config' && (req.method === 'GET' || req.method === 'HEAD')) {
     const data = loadData();
     return json(res, 200, { ok: true, data: { profile: data.profile, startedAt: data.startedAt } });
   }
@@ -469,7 +501,8 @@ const server = http.createServer(async (req, res) => {
   if (u.pathname === ADMIN_API + '/save' && req.method === 'POST') {
     const auth = adminAuthorized(req);
     if (!auth.ok) return json(res, auth.locked ? 429 : 401, { ok: false, msg: auth.locked ? '后台尝试过多，请稍后再试' : '无权限' });
-    const body = await readBody(req, 256 * 1024);
+    const body = await readBody(req, res, 256 * 1024);
+    if (!body) return;   // 已回 413
     const data = loadData();
     const p = body.profile || {};
     data.profile = {
@@ -503,7 +536,8 @@ const server = http.createServer(async (req, res) => {
   if (u.pathname === ADMIN_API + '/login' && req.method === 'POST') {
     const akey = 'login:' + ip;
     if (failLocked(akey)) return json(res, 429, { ok: false, msg: '尝试过多，请 15 分钟后再试' });
-    const body = await readBody(req, 4 * 1024);
+    const body = await readBody(req, res, 4 * 1024);
+    if (!body) return;   // 已回 413
     const pwd = String(body.password || '');
     const a = Buffer.from(pwd), b = Buffer.from(ADMIN_PASSWORD);
     const same = a.length === b.length && crypto.timingSafeEqual(a, b);
@@ -538,7 +572,8 @@ const server = http.createServer(async (req, res) => {
   if (u.pathname === ADMIN_API + '/upload' && req.method === 'POST') {
     const auth = adminAuthorized(req);
     if (!auth.ok) return json(res, auth.locked ? 429 : 401, { ok: false, msg: auth.locked ? '后台尝试过多，请稍后再试' : '无权限' });
-    const body = await readBody(req, MAX_BODY);
+    const body = await readBody(req, res, MAX_BODY);
+    if (!body) return;   // 已回 413
     const m = /^data:image\/(png|jpe?g|webp);base64,(.+)$/.exec(body.dataUrl || '');
     if (!m) return json(res, 400, { ok: false, msg: '只支持 PNG / JPG / WebP' });
     const buf = Buffer.from(m[2], 'base64');
@@ -587,7 +622,7 @@ const server = http.createServer(async (req, res) => {
     return sendFile(req, res, 200, 'text/html; charset=utf-8', path.join(ROOT, PAGE_ADMIN));
   }
 
-  if (req.method !== 'GET' || u.pathname.startsWith('/api/')) {
+  if (!(req.method === 'GET' || req.method === 'HEAD') || u.pathname.startsWith('/api/')) {
     return json(res, 404, { ok: false, msg: 'not found' });
   }
 

@@ -36,6 +36,7 @@ Sis-Blog/
 ├── panel.html        # 后台面板（登录 + 内容编辑）
 ├── 404.html          # 404 页
 ├── data.json         # 站点内容（后台保存时写回这里）
+├── sisblog.sh        # 管理命令（安装时放到 /usr/local/bin/sisblog）
 └── assets/
     ├── theme.css     # 主题样式
     ├── music.js      # 音乐挂件
@@ -149,6 +150,39 @@ location / {
     proxy_set_header X-Forwarded-Proto $scheme;
 }
 ```
+
+## 管理命令 sisblog
+
+安装程序会把 `sisblog.sh` 放到 `/usr/local/bin/sisblog`，登录服务器后输入 `sisblog` 即进入交互菜单：
+
+```
+  Sis-Blog 管理　版本 1.0.4　服务 运行中
+------------------------------------------------------------
+  1) 查看状态        2) 检查更新
+  3) 升级（保留数据） 4) 重置后台密码
+  5) 清空站点内容     6) 备份数据与配置
+  7) 查看日志         8) 重启服务
+  9) 卸载             q) 退出
+```
+
+也可以直接用子命令：
+
+| 命令 | 作用 |
+| --- | --- |
+| `sisblog status` | 运行状态、本地版本、仓库最新版本 |
+| `sisblog check` | 只检查仓库有没有新版本（以 main 分支 `VERSION` 为准） |
+| `sisblog upgrade` | 升级到仓库最新版本，**不覆盖** `data.json`、`config.json`、密码文件与已上传图片 |
+| `sisblog upgrade --from <zip>` | 从指定 zip（网址或本地路径）升级 |
+| `sisblog password [新密码]` | 重置后台密码，不带参数则随机生成 16 位 |
+| `sisblog reset data` | 清空站点内容，原 `data.json` 自动备份为 `data.json.bak-<时间>` |
+| `sisblog reset all` | 清空内容并重置密码 |
+| `sisblog backup` | 备份到 `/root/sisblog-backup-<时间>.tar.gz` |
+| `sisblog logs [行数]` | 查看服务日志 |
+| `sisblog restart` | 重启服务 |
+| `sisblog uninstall` | 停止服务并移除开机自启，程序与数据保留 |
+| `sisblog uninstall --purge` | 停止服务并删除程序目录，数据先备份到 `/root` |
+
+升级时的行为：从 GitHub Release 下载 `Sis-Blog-<版本>.zip`，与 Release 附带的 `SHA256SUMS.txt` 比对指纹，把旧版程序文件备份到 `/opt/ncatblog.bak/<旧版本>-<时间>/`，然后只覆盖 `server.mjs`、三个页面、`README.md`、`LICENSE`、`VERSION` 与 `assets/` 下四个已知文件，重启服务。站点内容、后台密码与上传的图片都不会被改动；升级失败时按备份目录一条命令即可回滚。
 
 ## 接口一览
 

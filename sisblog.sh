@@ -26,7 +26,7 @@ REL_BASE="https://github.com/$REPO/releases/download"
 TMP_LATEST=""
 
 # 交互输入统一走 fd 3：有终端读终端，没有就退回标准输入
-exec 3</dev/tty 2>/dev/null || exec 3<&0
+if ( : </dev/tty ) 2>/dev/null; then exec 3</dev/tty; else exec 3<&0; fi
 
 CR=$'\033[31m'; CG=$'\033[32m'; CY=$'\033[33m'; C0=$'\033[0m'
 say()  { printf '%s\n' "$*"; }
@@ -407,8 +407,7 @@ sisblog —— Sis-Blog 管理命令
   uninstall --purge      停止服务并删除程序（数据先备份到 /root）
   menu                   进入交互菜单（不带参数时默认进入）
 
-版本检查以仓库 main 分支的 VERSION 为准：
-https://github.com/BeiMaoKeJi/Sis-Blog
+版本检查以仓库 main 分支的 VERSION 为准：sisblog check
 TXT
 }
 

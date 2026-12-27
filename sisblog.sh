@@ -25,6 +25,13 @@ RAW_VER_URL="https://raw.githubusercontent.com/$REPO/main/VERSION"
 REL_BASE="https://github.com/$REPO/releases/download"
 TMP_LATEST=""
 
+# 别名：sis / SIS 与 sisblog 等价，都指向同一个脚本
+ALIASES="/usr/local/bin/sis /usr/local/bin/SIS"
+link_aliases() {
+  ln -sfn "$BIN" /usr/local/bin/sis 2>/dev/null || true
+  ln -sfn "$BIN" /usr/local/bin/SIS 2>/dev/null || true
+}
+
 # 交互输入统一走 fd 3：有终端读终端，没有就退回标准输入
 if ( : </dev/tty ) 2>/dev/null; then exec 3</dev/tty; else exec 3<&0; fi
 
@@ -215,7 +222,8 @@ cmd_upgrade() {
   done
   if [ -f "$src_dir/sisblog.sh" ]; then
     install -m 755 "$src_dir/sisblog.sh" "$BIN"
-    ok "管理命令已同步：$BIN"
+    link_aliases
+    ok "管理命令已同步：$BIN（sis / SIS 同效）"
   fi
 
   local new; new="$(local_ver)"
@@ -342,7 +350,7 @@ cmd_uninstall() {
     rm -f "/etc/systemd/system/$SVC.service"
     systemctl daemon-reload
     rm -rf "$APP_DIR"
-    rm -f "$BIN"
+    rm -f "$BIN" /usr/local/bin/sis /usr/local/bin/SIS
     ok "已卸载：服务 $SVC 与程序目录已删除，备份保留在 /root"
     return 0
   fi
@@ -361,6 +369,7 @@ menu() {
     printf '\n'
     line
     say "  Sis-Blog 管理　版本 $(local_ver)　服务 $(svc_active)"
+    say "  （退出按 q；也可用 sis / SIS 进入）"
     line
     say "  1) 查看状态        2) 检查更新"
     say "  3) 升级（保留数据） 4) 重置后台密码"
@@ -391,6 +400,7 @@ usage() {
   cat <<'TXT'
 sisblog —— Sis-Blog 管理命令
 
+进入菜单：直接输入 sisblog，或简写 sis / SIS
 用法：sisblog <命令> [参数]
 
   status                 查看运行状态、本地版本与仓库最新版本

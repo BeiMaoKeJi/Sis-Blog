@@ -153,10 +153,11 @@ location / {
 
 ## 管理命令 sisblog
 
-安装程序会把 `sisblog.sh` 放到 `/usr/local/bin/sisblog`，登录服务器后输入 `sisblog` 即进入交互菜单：
+安装程序会把 `sisblog.sh` 放到 `/usr/local/bin/sisblog`，并建好两个同效别名 `sis` 与 `SIS`。登录服务器后输入 `sis`（或 `sisblog`、`SIS`）即进入交互菜单：
 
 ```
-  Sis-Blog 管理　版本 1.0.4　服务 运行中
+  Sis-Blog 管理　版本 1.0.5　服务 运行中
+  （退出按 q；也可用 sis / SIS 进入）
 ------------------------------------------------------------
   1) 查看状态        2) 检查更新
   3) 升级（保留数据） 4) 重置后台密码

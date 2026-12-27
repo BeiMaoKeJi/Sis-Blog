@@ -292,6 +292,7 @@ cmd_reset_content() {
   [ -f "$DATA" ] && cp -p "$DATA" "$bak" && ok "原内容已备份：$bak"
   blank_data "$DATA"
   systemctl restart "$SVC" 2>/dev/null || true
+  sleep 1
   ok "站点内容已清空（站点名恢复为「我的博客」，项目与社交链接清空）"
   ok "后台密码未改动"
 }

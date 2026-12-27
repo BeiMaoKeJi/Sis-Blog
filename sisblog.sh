@@ -31,7 +31,7 @@ ok()   { printf '  %s\n' "$*"; }
 warn() { printf '  %s%s%s\n' "$CY" "$*" "$C0"; }
 err()  { printf '%s错误：%s%s\n' "$CR" "$*" "$C0" >&2; }
 need_root() { [ "$(id -u)" -eq 0 ] || { err "该操作需要 root 权限，请用 sudo 执行。"; exit 1; }; }
-line() { printf '------------------------------------------------------------\n'; }
+line() { printf '%s\n' '------------------------------------------------------------'; }
 tstamp() { date +%Y%m%d-%H%M%S; }
 
 installed() { [ -f "$APP_DIR/server.mjs" ] || { err "未检测到已安装的 Sis-Blog（$APP_DIR 不存在）。"; exit 1; }; }
@@ -55,13 +55,19 @@ url_of() {
 }
 
 # 仓库最新版本：以 main 分支的 VERSION 为准
+# raw.githubusercontent.com 有 CDN 缓存，加时间戳绕开；取不到再走 API
 latest_ver() {
   local v
-  v="$(curl -fsSL --max-time 10 "$RAW_VER_URL" 2>/dev/null | tr -d '[:space:]')" || true
+  v="$(curl -fsSL --max-time 10 -H 'Cache-Control: no-cache' "$RAW_VER_URL?nc=$(date +%s)" 2>/dev/null | tr -d '[:space:]')" || true
   case "$v" in
-    [0-9]*.[0-9]*.[0-9]*) printf '%s' "$v" ;;
-    *) return 1 ;;
+    [0-9]*.[0-9]*.[0-9]*) printf '%s' "$v"; return 0 ;;
   esac
+  v="$(curl -fsSL --max-time 10 -H 'Accept: application/vnd.github.raw' \
+        "https://api.github.com/repos/$REPO/contents/VERSION" 2>/dev/null | tr -d '[:space:]')" || true
+  case "$v" in
+    [0-9]*.[0-9]*.[0-9]*) printf '%s' "$v"; return 0 ;;
+  esac
+  return 1
 }
 ver_gt() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n1)" = "$1" ] && [ "$1" != "$2" ]; }
 

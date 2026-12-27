@@ -25,6 +25,9 @@ RAW_VER_URL="https://raw.githubusercontent.com/$REPO/main/VERSION"
 REL_BASE="https://github.com/$REPO/releases/download"
 TMP_LATEST=""
 
+# 交互输入统一走 fd 3：有终端读终端，没有就退回标准输入
+exec 3</dev/tty 2>/dev/null || exec 3<&0
+
 CR=$'\033[31m'; CG=$'\033[32m'; CY=$'\033[33m'; C0=$'\033[0m'
 say()  { printf '%s\n' "$*"; }
 ok()   { printf '  %s\n' "$*"; }
@@ -72,7 +75,7 @@ latest_ver() {
 
 ver_gt() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n1)" = "$1" ] && [ "$1" != "$2" ]; }
 
-pause() { printf '\n按回车继续…'; read -r _ <&3 2>/dev/null || read -r _ || true; }
+pause() { printf '\n按回车继续…'; read -r _ <&3 || true; }
 
 # ---------------------------- 状态 ----------------------------
 cmd_status() {
@@ -162,7 +165,7 @@ cmd_upgrade() {
   fi
 
   local tmp; tmp="$(mktemp -d)" || { err "无法创建临时目录"; exit 1; }
-  trap 'rm -rf "$tmp"' EXIT INT TERM
+  trap "rm -rf '$tmp'" EXIT INT TERM
 
   say "下载程序包…"
   if ! curl -fsSL --max-time 180 "$src" -o "$tmp/pkg.zip"; then
@@ -179,7 +182,7 @@ cmd_upgrade() {
       else
         warn "校验不一致：Release 记录的指纹与下载文件不符"
         printf '  发布记录：%s\n  实际指纹：%s\n' "$(printf '%s' "$sums" | awk '{print $1}')" "$sha"
-        printf '  是否继续？[y/N]：'; read -r _r <&3 2>/dev/null || read -r _r || _r=""
+        printf '  是否继续？[y/N]：'; read -r _r <&3 || _r=""
         case "$_r" in y|Y) ;; *) say "已取消。"; exit 1 ;; esac
       fi
     else
@@ -296,7 +299,7 @@ cmd_reset_content() {
 cmd_reset_all() {
   need_root; installed
   say "该操作会清空站点内容并重置后台密码。"
-  printf '确认继续？输入 yes 继续，其他退出：'; read -r _r <&3 2>/dev/null || read -r _r || _r=""
+  printf '确认继续？输入 yes 继续，其他退出：'; read -r _r <&3 || _r=""
   [ "$_r" = "yes" ] || { say "已取消。"; exit 0; }
   cmd_reset_content
   cmd_password
@@ -331,7 +334,7 @@ cmd_uninstall() {
 
   if [ "$purge" -eq 1 ]; then
     say "将停止服务并删除程序目录 $APP_DIR（数据会先备份到 /root）。"
-    printf '确认继续？输入 yes 继续，其他退出：'; read -r _r <&3 2>/dev/null || read -r _r || _r=""
+    printf '确认继续？输入 yes 继续，其他退出：'; read -r _r <&3 || _r=""
     [ "$_r" = "yes" ] || { say "已取消。"; exit 0; }
     cmd_backup
     systemctl disable --now "$SVC" >/dev/null 2>&1 || true
@@ -353,7 +356,6 @@ cmd_uninstall() {
 
 # ---------------------------- 菜单 ----------------------------
 menu() {
-  exec 3</dev/tty 2>/dev/null || exec 3<&0
   while :; do
     printf '\n'
     line

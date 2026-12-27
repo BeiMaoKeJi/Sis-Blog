@@ -331,6 +331,7 @@ cmd_backup() {
   local out="/root/sisblog-backup-$(tstamp).tar.gz"
   tar --owner=0 --group=0 --numeric-owner -czf "$out" -C "$(dirname "$APP_DIR")" "$(basename "$APP_DIR")" 2>/dev/null || { err "备份失败"; exit 1; }
   chmod 600 "$out"
+  BK_FILE="$out"
   ok "已备份：$out（$(du -h "$out" | awk '{print $1}')）"
   ok "还原：tar -xzf $out -C /opt && systemctl restart $SVC"
 }
@@ -349,29 +350,43 @@ cmd_restart() {
 # ---------------------------- 卸载 ----------------------------
 cmd_uninstall() {
   need_root; installed
-  local purge=0 a
-  for a in "$@"; do [ "$a" = "--purge" ] && purge=1; done
-
-  if [ "$purge" -eq 1 ]; then
-    say "将停止服务并删除程序目录 $APP_DIR（数据会先备份到 /root）。"
-    printf '确认继续？输入 yes 继续，其他退出：'; read -r _r <&3 || _r=""
-    [ "$_r" = "yes" ] || { say "已取消。"; exit 0; }
-    cmd_backup
-    systemctl disable --now "$SVC" >/dev/null 2>&1 || true
-    rm -f "/etc/systemd/system/$SVC.service"
-    systemctl daemon-reload
-    rm -rf "$APP_DIR"
-    rm -f "$BIN" /usr/local/bin/sis /usr/local/bin/SIS
-    ok "已卸载：服务 $SVC 与程序目录已删除，备份保留在 /root"
+  # 参数 --purge 保留兼容，行为与直接 uninstall 一致（都是彻底卸载）
+  say ""
+  line
+  say "  卸载 Sis-Blog"
+  line
+  say "  将执行：停止并移除服务 $SVC、删除程序目录 $APP_DIR、"
+  say "          删除命令 /usr/local/bin/sisblog 与别名 sis / SIS"
+  say "  数据（含 config.json、data.json、上传图片）会先备份到 /root，"
+  say "          备份保留，可随时还原。"
+  line
+  printf '确认卸载？输入 yes 继续，其他任意键取消：'
+  read -r _r <&3 || _r=""
+  if [ "$_r" != "yes" ]; then
+    say "已取消，未做任何改动。"
     return 0
   fi
 
+  BK_FILE=""
+  cmd_backup
+  local out="${BK_FILE}"
+
   systemctl disable --now "$SVC" >/dev/null 2>&1 || true
   rm -f "/etc/systemd/system/$SVC.service"
-  systemctl daemon-reload
-  ok "服务 $SVC 已停止并移除开机自启"
-  ok "程序与数据仍保留在 $APP_DIR"
-  ok "需要彻底删除请执行：sisblog uninstall --purge"
+  systemctl daemon-reload 2>/dev/null || true
+  rm -rf "$APP_DIR"
+  rm -f "$BIN" /usr/local/bin/sis /usr/local/bin/SIS
+
+  say ""
+  ok "已停止并移除服务 $SVC"
+  ok "已删除程序目录 $APP_DIR"
+  ok "已删除命令 sisblog 与别名 sis / SIS"
+  if [ -n "${out:-}" ] && [ -f "$out" ]; then
+    ok "备份仍保留：$out"
+    say "  需要恢复时：tar -xzf $out -C /opt && systemctl daemon-reload"
+    say "              再执行安装脚本即可重新注册服务"
+  fi
+  say "卸载完成。"
 }
 
 # ---------------------------- 菜单 ----------------------------
@@ -386,7 +401,7 @@ menu() {
     say "  3) 升级（保留数据） 4) 重置后台密码"
     say "  5) 清空站点内容     6) 备份数据与配置"
     say "  7) 查看日志         8) 重启服务"
-    say "  9) 卸载             q) 退出"
+    say "  9) 彻底卸载         q) 退出"
     line
     printf '请选择：'
     read -r c <&3 || break
@@ -425,8 +440,8 @@ sisblog —— Sis-Blog 管理命令
   backup                 备份数据与配置到 /root/sisblog-backup-<时间>.tar.gz
   logs [行数]             查看服务日志（默认 80 行）
   restart                重启服务
-  uninstall              停止服务并移除开机自启（保留程序与数据）
-  uninstall --purge      停止服务并删除程序（数据先备份到 /root）
+  uninstall              彻底卸载：停服务、删程序、删命令，数据先备份到 /root
+                         执行前会要求输入 yes 确认
   menu                   进入交互菜单（不带参数时默认进入）
   --sync-aliases         补齐 sis / SIS 别名（升级后自动调用）
 

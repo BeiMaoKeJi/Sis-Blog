@@ -156,7 +156,7 @@ location / {
 安装程序会把 `sisblog.sh` 放到 `/usr/local/bin/sisblog`，并建好两个同效别名 `sis` 与 `SIS`。登录服务器后输入 `sis`（或 `sisblog`、`SIS`）即进入交互菜单：
 
 ```
-  Sis-Blog 管理　版本 1.0.5　服务 运行中
+  Sis-Blog 管理　版本 1.0.6　服务 运行中
   （退出按 q；也可用 sis / SIS 进入）
 ------------------------------------------------------------
   1) 查看状态        2) 检查更新
@@ -182,6 +182,7 @@ location / {
 | `sisblog restart` | 重启服务 |
 | `sisblog uninstall` | 停止服务并移除开机自启，程序与数据保留 |
 | `sisblog uninstall --purge` | 停止服务并删除程序目录，数据先备份到 `/root` |
+| `sisblog --sync-aliases` | 补齐 `sis` / `SIS` 别名（升级时自动调用） |
 
 升级时的行为：从 GitHub Release 下载 `Sis-Blog-<版本>.zip`，与 Release 附带的 `SHA256SUMS.txt` 比对指纹，把旧版程序文件备份到 `/opt/ncatblog.bak/<旧版本>-<时间>/`，然后只覆盖 `server.mjs`、三个页面、`README.md`、`LICENSE`、`VERSION` 与 `assets/` 下四个已知文件，重启服务。站点内容、后台密码与上传的图片都不会被改动；升级失败时按备份目录一条命令即可回滚。
 

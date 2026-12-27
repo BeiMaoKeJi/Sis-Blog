@@ -228,8 +228,13 @@ cmd_upgrade() {
   done
   if [ -f "$src_dir/sisblog.sh" ]; then
     install -m 755 "$src_dir/sisblog.sh" "$BIN"
-    link_aliases
-    ok "管理命令已同步：$BIN（sis / SIS 同效）"
+    # 由新版本自己建别名：即使这次升级是旧版发起的，也能把 sis / SIS 补上
+    "$BIN" --sync-aliases 2>/dev/null || link_aliases
+    if [ -e /usr/local/bin/sis ] && [ -e /usr/local/bin/SIS ]; then
+      ok "管理命令已同步：$BIN（sis / SIS 已就绪）"
+    else
+      warn "管理命令已同步，但别名未建成；可手动执行：ln -sf $BIN /usr/local/bin/sis"
+    fi
   fi
 
   local new; new="$(local_ver)"
@@ -423,6 +428,7 @@ sisblog —— Sis-Blog 管理命令
   uninstall              停止服务并移除开机自启（保留程序与数据）
   uninstall --purge      停止服务并删除程序（数据先备份到 /root）
   menu                   进入交互菜单（不带参数时默认进入）
+  --sync-aliases         补齐 sis / SIS 别名（升级后自动调用）
 
 版本检查以仓库 main 分支的 VERSION 为准：sisblog check
 TXT
@@ -445,6 +451,7 @@ case "${1:-}" in
   restart)   cmd_restart ;;
   uninstall|remove) shift; cmd_uninstall "$@" ;;
   menu)      installed; menu ;;
+  --sync-aliases) need_root; link_aliases; exit 0 ;;
   -h|--help|help) usage ;;
   *) err "未知命令：$1"; printf '\n'; usage; exit 1 ;;
 esac

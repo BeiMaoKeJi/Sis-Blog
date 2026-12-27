@@ -32,6 +32,12 @@ link_aliases() {
   ln -sfn "$BIN" /usr/local/bin/SIS 2>/dev/null || true
 }
 
+# 自愈：别名缺失时补上（无权限时静默跳过）
+if [ -w /usr/local/bin ] && [ -x "$BIN" ]; then
+  [ -e /usr/local/bin/sis ] || ln -sfn "$BIN" /usr/local/bin/sis 2>/dev/null || true
+  [ -e /usr/local/bin/SIS ] || ln -sfn "$BIN" /usr/local/bin/SIS 2>/dev/null || true
+fi
+
 # 交互输入统一走 fd 3：有终端读终端，没有就退回标准输入
 if ( : </dev/tty ) 2>/dev/null; then exec 3</dev/tty; else exec 3<&0; fi
 

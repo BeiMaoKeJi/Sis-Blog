@@ -55,20 +55,21 @@ url_of() {
 }
 
 # 仓库最新版本：以 main 分支的 VERSION 为准
-# raw.githubusercontent.com 有 CDN 缓存，加时间戳绕开；取不到再走 API
+# 优先走 GitHub API（raw CDN 有 5 分钟缓存，且换用查询参数不一定穿透），失败再走 raw
 latest_ver() {
   local v
-  v="$(curl -fsSL --max-time 10 -H 'Cache-Control: no-cache' "$RAW_VER_URL?nc=$(date +%s)" 2>/dev/null | tr -d '[:space:]')" || true
-  case "$v" in
-    [0-9]*.[0-9]*.[0-9]*) printf '%s' "$v"; return 0 ;;
-  esac
   v="$(curl -fsSL --max-time 10 -H 'Accept: application/vnd.github.raw' \
         "https://api.github.com/repos/$REPO/contents/VERSION" 2>/dev/null | tr -d '[:space:]')" || true
   case "$v" in
     [0-9]*.[0-9]*.[0-9]*) printf '%s' "$v"; return 0 ;;
   esac
+  v="$(curl -fsSL --max-time 10 -H 'Cache-Control: no-cache' "$RAW_VER_URL" 2>/dev/null | tr -d '[:space:]')" || true
+  case "$v" in
+    [0-9]*.[0-9]*.[0-9]*) printf '%s' "$v"; return 0 ;;
+  esac
   return 1
 }
+
 ver_gt() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n1)" = "$1" ] && [ "$1" != "$2" ]; }
 
 pause() { printf '\n按回车继续…'; read -r _ <&3 2>/dev/null || read -r _ || true; }
